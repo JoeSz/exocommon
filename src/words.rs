@@ -54,7 +54,7 @@ pub const WORDS: Words = Words {
 const PAGES: [(&str, [&str; 3], &str); 8] = [
     ("general", ["General", "Allgemein", "Általános"], "general"), ("appearance", ["Appearance", "Darstellung", "Megjelenés"], "look"), ("view", ["View", "Ansicht", "Nézet"], "view"),
     ("favourites", ["Favourite folders", "Lieblingsordner", "Kedvenc mappák"], "favourites"), ("programs", ["Programs", "Programme", "Programok"], "programs"), ("system", ["System", "System", "Rendszer"], "system"),
-    ("plugins", ["Plugins", "Plugins", "Bővítmények"], "plugins"), ("status", ["Status", "Status", "Állapot"], "status"),
+    ("plugins", ["Plugins", "Erweiterungen", "Bővítmények"], "plugins"), ("status", ["Status", "Status", "Állapot"], "status"),
 ];
 
 /// The name of a page that several programs have, and its icon.
