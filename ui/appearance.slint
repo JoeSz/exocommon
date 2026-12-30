@@ -1,7 +1,7 @@
 // What the page about the looks shows: the skins as small pictures, and the colours of the chosen one, each of which can be changed.
 
-import { Exo, ExoColour, ExoLook, ExoSkin } from "look.slint";
-import { Button, LineEdit, Line, Note, Press, Say } from "controls.slint";
+import { Exo, ExoColour, ExoIcons, ExoLook, ExoSkin } from "look.slint";
+import { Cross, LineEdit, Line, Note, Press, Say } from "controls.slint";
 
 export component SkinGrid inherits Rectangle {
     in property <[ExoSkin]> skins;
@@ -239,11 +239,34 @@ export component Picker inherits Rectangle {
     }
 }
 
+// The picker, on its own small card; it lies over the page.
+component PickerCard inherits Rectangle {
+    background: ExoLook.window;
+    border-width: 1px;
+    border-color: ExoLook.pointed;
+    border-radius: 10px;
+    // (Not through it onto what lies below.)
+    TouchArea { }
+    @children
+}
+
 export component Colours inherits VerticalLayout {
     in property <[ExoColour]> colours;
     // Which one is open; -1: none.
     property <int> open: -1;
-    HorizontalLayout {
+    property <bool> shown: popup.is-open;
+    changed shown => {
+        if (!root.shown) {
+            // (A colour that was typed and not left yet counts.)
+            Exo.finish();
+            root.open = -1;
+        }
+    }
+    function choose(at: int) {
+        root.open = at;
+        popup.show();
+    }
+    row := HorizontalLayout {
         padding-top: 8px;
         padding-bottom: 10px;
         spacing: 10px;
@@ -254,7 +277,7 @@ export component Colours inherits VerticalLayout {
             accessible-role: button;
             accessible-label: colour.name;
             accessible-action-default => {
-                root.open = root.open == at ? -1 : at;
+                root.choose(at);
             }
             Rectangle {
                 y: 0px;
@@ -262,7 +285,7 @@ export component Colours inherits VerticalLayout {
                 border-radius: 7px;
                 background: colour.value;
                 border-width: root.open == at ? 2px : 1px;
-                border-color: root.open == at || area.has-hover ? ExoLook.accent : ExoLook.raised;
+                border-color: root.open == at || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
             }
             Note {
                 y: 37px;
@@ -274,34 +297,51 @@ export component Colours inherits VerticalLayout {
                 overflow: elide;
             }
 
-            area := TouchArea {
-                mouse-cursor: pointer;
+            area := Press {
                 clicked => {
-                    root.open = root.open == at ? -1 : at;
+                    root.choose(at);
                 }
             }
         }
     }
-    if root.open >= 0 && root.open < root.colours.length: HorizontalLayout {
-        padding-bottom: 14px;
-        spacing: 22px;
-        alignment: start;
-        Picker {
-            given: root.colours[root.open].value;
-            pick(colour, done) => {
-                Exo.coloured(root.open, colour, done);
+    popup := PopupWindow {
+        width: 274px;
+        height: 252px;
+        // Beside the colour: above it, or below if there is no room above.
+        x: clamp((root.open + 0.5) * root.width / max(1, root.colours.length) - self.width / 2, 0px, max(0px, root.width - self.width));
+        y: row.absolute-position.y > self.height + 8px ? -self.height : 46px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        PickerCard {
+            Picker {
+                x: 12px;
+                y: 38px;
+                given: root.colours[root.open].value;
+                pick(colour, done) => {
+                    Exo.coloured(root.open, colour, done);
+                }
             }
-        }
-        VerticalLayout {
-            alignment: start;
-            spacing: 9px;
             Say {
+                x: 12px;
+                y: 10px;
+                width: parent.width - 48px;
                 text: root.colours[root.open].name;
                 font-weight: 600;
+                overflow: elide;
+            }
+            Cross {
+                x: parent.width - self.width - 8px;
+                y: 6px;
+                name: Exo.words.take-away-window;
+                clicked => {
+                    popup.close();
+                }
             }
             code := LineEdit {
                 property <string> given: root.colours[root.open].text;
-                width: 130px;
+                x: 12px;
+                y: parent.height - self.height - 6px;
+                width: 104px;
+                height: 24px;
                 placeholder-text: "#6aa6ff";
                 init => {
                     self.text = self.given;
@@ -321,14 +361,105 @@ export component Colours inherits VerticalLayout {
                     }
                 }
             }
-            if root.colours[root.open].own: HorizontalLayout {
-                alignment: start;
-                Button {
-                    text: Exo.words.back;
+            if root.colours[root.open].own: Note {
+                x: 126px;
+                y: parent.height - self.height - 9px;
+                width: parent.width - 138px;
+                text: Exo.words.back;
+                color: ExoLook.ink;
+                wrap: no-wrap;
+                overflow: elide;
+                TouchArea {
+                    mouse-cursor: pointer;
                     clicked => {
                         Exo.colour-back(root.open);
                     }
                 }
+            }
+        }
+    }
+}
+
+// The picker for one colour of the program's own: `show()` opens it below the place where it stands.
+export component PickerPopup inherits Rectangle {
+    in property <color> given;
+    out property <bool> is-open: popup.is-open;
+    // Its right edge.
+    in property <length> right;
+    callback pick(color, bool);
+    public function show() {
+        popup.show();
+    }
+    width: 0px;
+    height: 0px;
+    popup := PopupWindow {
+        width: 274px;
+        height: 200px;
+        x: root.right - self.width;
+        y: 4px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        PickerCard {
+            Picker {
+                x: 12px;
+                y: 12px;
+                given: root.given;
+                pick(colour, done) => {
+                    root.pick(colour, done);
+                }
+            }
+        }
+    }
+}
+
+// The sets of icons, each with a few of them.
+export component IconGrid inherits Rectangle {
+    in property <[ExoIcons]> sets;
+    in property <int> chosen;
+    callback choose(int);
+    property <int> columns: max(2, floor((self.width + 10px) / 132px));
+    property <length> each: (self.width - (self.columns - 1) * 10px) / self.columns;
+    property <length> step: 50px + ExoLook.size * 1.7;
+    height: ceil(root.sets.length / self.columns) * self.step + 6px;
+    for one[at] in root.sets: Rectangle {
+        x: mod(at, root.columns) * (root.each + 10px);
+        y: 4px + floor(at / root.columns) * root.step;
+        width: root.each;
+        height: root.step - 8px;
+        accessible-role: radio-button;
+        accessible-label: one.name;
+        accessible-checked: at == root.chosen;
+        accessible-action-default => {
+            root.choose(at);
+        }
+        Rectangle {
+            y: 0px;
+            height: 42px;
+            border-radius: 7px;
+            border-width: at == root.chosen || area.focused ? 2px : 1px;
+            border-color: at == root.chosen || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
+            background: ExoLook.well;
+            Image {
+                width: 104px;
+                height: 24px;
+                source: one.picture;
+            }
+        }
+        Note {
+            y: 45px;
+            width: 100%;
+            text: one.name;
+            color: at == root.chosen ? ExoLook.text : ExoLook.quiet;
+            horizontal-alignment: center;
+            wrap: no-wrap;
+            overflow: elide;
+        }
+
+        area := Press {
+            clicked => {
+                root.choose(at);
+            }
+            moved(step) => {
+                root.choose(max(0, min(root.sets.length - 1, root.chosen + step)));
             }
         }
     }

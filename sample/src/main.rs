@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use exocommon::looks::{Heard, Plain};
 use exocommon::skin::{Colors, Rgb};
-use exocommon::{CardSize, Event, Looks, Sample, Settings, Value};
+use exocommon::{CardSize, Event, Looks, Run, Sample, Settings, Value};
 use slint::ComponentHandle;
 
 slint::include_modules!();
@@ -53,6 +53,9 @@ fn list(all: &mut Settings, looks: &Looks) {
     all.page("keys", t(["Keys", "Tasten", "Billentyűk"]), "keys").switch("tray", t(["Icon in the tray", "Symbol neben der Uhr", "Ikon a tálcán"]), "", true).keys("shot", t(["Screenshot", "Bildschirmfoto", "Képernyőkép"]), "", "Ctrl+Print").keys("none", t(["Next picture", "Nächstes Bild", "Következő kép"]), "", "").own("keys").button("usual", t(["All keys as usual", "Alle Tasten wie üblich", "Minden billentyű a szokásos"]), "", t(["Reset", "Zurücksetzen", "Visszaállítás"]));
     all.page("index", "Index", "engines").folders("watched", t(["Folders", "Ordner", "Mappák"]), t(["Collected in the background.", "Werden im Hintergrund erfasst.", "A háttérben összegyűjti őket."]), &["/home/anna/Pictures", "/media/anna/Archive"])
         .button("state", t(["State", "Stand", "Állapot"]), "38 214 / 61 854", t(["Pause", "Pause", "Szünet"])).progress(62)
+        .button("paused", t(["State", "Stand", "Állapot"]), "38 214 / 61 854", t(["Go on", "Fortsetzen", "Folytatás"])).progress(62).run(Run::Paused)
+        .button("done", t(["State", "Stand", "Állapot"]), "61 854", t(["Pause", "Pause", "Szünet"])).progress(100).done_buttons(&[t(["Once more", "Noch einmal", "Újra"])])
+        .button("stuck", t(["State", "Stand", "Állapot"]), t(["The folder cannot be reached.", "Der Ordner ist nicht erreichbar.", "A mappa nem érhető el."]), t(["Once more", "Noch einmal", "Újra"])).progress(62).run(Run::Stuck)
         .folder("file", t(["Folder of the index", "Ordner des Index", "Az index mappája"]), "", "", "/home/anna/.local/share/index").full().text("command", "", "", "", "sudo pacman -S yt-dlp deno").full().read_only()
         .picture("qr", ICONS[2].1, (90, 90));
     all.page("texts", t(["Instructions", "Anweisungen", "Utasítások"]), "texts").group()
@@ -87,6 +90,7 @@ fn main() {
     let mut looks = Looks::new(&[PathBuf::from(value("--skins").unwrap_or_default())], vec![Plain::new("", "Papirus", Some(own)), Plain::new("*system", ["System", "System", "Rendszer"][exocommon::words::language(&language)], None)]);
     looks.scheme = if has("--dark") { 2 } else { usize::from(has("--light")) };
     looks.skin = value("--skin").unwrap_or(if has("--system") { "*system" } else { "" }.to_owned());
+    looks.own_icons = ICONS.iter().map(|(_, svg)| (*svg).to_owned()).collect();
     looks.folder = Some(PathBuf::from("/home/anna/.config/exo/skins"));
     looks.canvas = Some(["Around the picture", "Rund um das Bild", "A kép körül"][exocommon::words::language(&language)].to_owned());
     if has("--cards") {

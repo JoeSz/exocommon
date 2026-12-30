@@ -14,5 +14,5 @@ mod window;
 pub mod words;
 
 pub use looks::{Heard, Looks, Plain, Sample};
-pub use settings::{CardSize, Colour, Entry, Event, Kind, Line, Settings, SkinCard, Value};
+pub use settings::{CardSize, Colour, Entry, Event, Kind, Line, Run, Settings, SkinCard, Value};
 pub use tray::Tray;

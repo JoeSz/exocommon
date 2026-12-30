@@ -17,6 +17,7 @@ pub struct Words {
     pub press: [&'static str; 3],
     pub no_key: [&'static str; 3],
     pub take_away: [&'static str; 3],
+    pub close: [&'static str; 3],
     pub add_folder: [&'static str; 3],
     pub remove: [&'static str; 3],
     pub usual: [&'static str; 3],
@@ -41,6 +42,7 @@ pub const WORDS: Words = Words {
     press: ["Press the new key …", "Neue Taste drücken …", "Nyomd le az új billentyűt …"],
     no_key: ["No key", "Keine Taste", "Nincs billentyű"],
     take_away: ["Take this key away", "Diese Taste entfernen", "Billentyű törlése"],
+    close: ["Close", "Schließen", "Bezárás"],
     add_folder: ["Add a folder …", "Ordner hinzufügen …", "Mappa hozzáadása …"],
     remove: ["Remove", "Entfernen", "Eltávolítás"],
     usual: ["Back to the usual value", "Zurück zum üblichen Wert", "Vissza az alapértékre"],
@@ -80,6 +82,15 @@ pub(crate) const GENERAL: [&str; 3] = ["General", "Allgemein", "Általános"];
 pub(crate) const SCHEME: [&str; 3] = ["Light or dark", "Hell oder dunkel", "Világos vagy sötét"];
 pub(crate) const SCHEMES: [[&str; 3]; 3] = [["Like the system", "Wie das System", "Mint a rendszer"], ["Light", "Hell", "Világos"], ["Dark", "Dunkel", "Sötét"]];
 pub(crate) const LANGUAGE: [&str; 3] = ["Language", "Sprache", "Nyelv"];
+/// Of something that takes long: paused, done, stuck.
+pub(crate) const STATES: [[&str; 3]; 3] = [["Paused", "Angehalten", "Szünetel"], ["Done", "Fertig", "Kész"], ["Stuck", "Unterbrochen", "Megakadt"]];
+pub(crate) const ICONS: [&str; 3] = ["Icons", "Symbole", "Ikonok"];
+pub(crate) const ICONS_WHAT: [&str; 3] = [
+    "Those of the skin, or of any other one. The colours stay.",
+    "Die des Skins oder eines beliebigen anderen. Die Farben bleiben.",
+    "A skin sajátja, vagy bármelyik másiké. A színek maradnak.",
+];
+pub(crate) const ICONS_OF_SKIN: [&str; 3] = ["Like the skin", "Wie der Skin", "Mint a skin"];
 pub(crate) const COLOURS: [&str; 3] = ["Colours of this skin", "Farben dieses Skins", "A skin színei"];
 pub(crate) const COLOURS_WHAT: [&str; 3] = [
     "Click on one to change it, at any time. Each skin remembers its own, light and dark separately.",
@@ -100,6 +111,11 @@ pub(crate) const PARTS: [[&str; 3]; 6] = [
 /// The name of a part of a skin, by its place in `Colors::all`.
 pub fn part(at: usize, language: usize) -> &'static str {
     PARTS.get(at).map_or("", |names| names[language])
+}
+
+/// How it is with something that takes long; empty while it goes on.
+pub fn state(state: usize, language: usize) -> &'static str {
+    state.checked_sub(1).and_then(|at| STATES.get(at)).map_or("", |names| names[language])
 }
 
 /// "de", "hu" and what begins like that ("de_AT"); everything else is English.

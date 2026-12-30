@@ -75,6 +75,16 @@ pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {
     keys("t");
     shoot("21-found");
     keys(&String::from(char::from(Key::Backspace)));
+    // One of the colours is clicked on: its picker lies over the page. (There they are with the 17 skins and the two looks of this sample.)
+    settings.open("appearance").expect("no window possible");
+    wait(100);
+    click(820.0, 606.0);
+    shoot("24-picker");
+    // In the square of the picker, just above: the colour of the page changes with it.
+    click(780.0, 440.0);
+    shoot("25-picked");
+    send(WindowEvent::KeyPressed { text: slint::SharedString::from(char::from(Key::Escape)) });
+    send(WindowEvent::KeyReleased { text: slint::SharedString::from(char::from(Key::Escape)) });
     // Something is written, and at once another page is chosen: it is kept, and stands there again.
     settings.open("general").expect("no window possible");
     let name = || settings.read(|all| all.get("name").map(|value| value.text().to_owned())).unwrap_or_default();

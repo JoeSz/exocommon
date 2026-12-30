@@ -2,7 +2,7 @@
 
 import { Exo, ExoEntry, ExoLine, ExoLook } from "look.slint";
 import { Button, Chevron, Cross, Line, LineEdit, Note, Press, Say, Toggle } from "controls.slint";
-import { Picker } from "appearance.slint";
+import { PickerPopup } from "appearance.slint";
 
 export component Banner inherits Rectangle {
     in property <string> text;
@@ -449,7 +449,6 @@ export component Table inherits VerticalLayout {
 // A colour and its name; a click on the colour opens the picker.
 export component ColorField inherits HorizontalLayout {
     in property <ExoLine> line;
-    in-out property <bool> open;
     spacing: 8px;
     VerticalLayout {
         alignment: center;
@@ -458,8 +457,8 @@ export component ColorField inherits HorizontalLayout {
             height: ExoLook.high - 4px;
             border-radius: 6px;
             background: root.line.color;
-            border-width: root.open || area.focused ? 2px : 1px;
-            border-color: root.open || area.focused || area.has-hover ? ExoLook.accent : ExoLook.pointed;
+            border-width: picker.is-open || area.focused ? 2px : 1px;
+            border-color: picker.is-open || area.focused || area.has-hover ? ExoLook.accent : ExoLook.pointed;
             accessible-role: button;
             accessible-label: root.line.text;
             accessible-action-default => {
@@ -468,7 +467,16 @@ export component ColorField inherits HorizontalLayout {
             area := Press {
                 enabled: root.line.enabled;
                 clicked => {
-                    root.open = !root.open;
+                    picker.show();
+                }
+            }
+            picker := PickerPopup {
+                x: 0px;
+                y: parent.height;
+                right: root.width;
+                given: root.line.color;
+                pick(color, done) => {
+                    Exo.color-picked(root.line.id, color);
                 }
             }
         }
@@ -501,14 +509,3 @@ export component ColorField inherits HorizontalLayout {
     }
 }
 
-export component ColorPicker inherits HorizontalLayout {
-    in property <ExoLine> line;
-    padding-bottom: 12px;
-    alignment: end;
-    Picker {
-        given: root.line.color;
-        pick(color, done) => {
-            Exo.color-picked(root.line.id, color);
-        }
-    }
-}

@@ -71,6 +71,14 @@ pub struct Looks {
     pub picture: Option<(CardSize, fn(&Sample) -> String)>,
     /// The chosen skin by the name of its folder, or the id of one of `plain`.
     pub skin: String,
+    /// Whose icons are used: empty those of the chosen skin, [`Looks::OWN`] those of the program, otherwise the folder of a skin.
+    pub icons: String,
+    /// A few of the program's own icons as SVGs (a folder, the search, saving, the settings; #444444 in them, as in Papirus, becomes the colour of the text), to be shown where the icons are chosen. Empty: they cannot be chosen there.
+    pub own_icons: Vec<String>,
+    /// The pictures of the icons are only made once somebody looks at that page: until then nothing is read from the disk for them.
+    looked_at: bool,
+    /// By the skin, and whether it is dark.
+    strips: std::cell::RefCell<BTreeMap<(String, bool), String>>,
     /// 0 like the system, 1 light, 2 dark.
     pub scheme: usize,
     /// By the names of the skins, as they stand in the file: `[own-colors."paper".dark]`.
@@ -93,7 +101,7 @@ pub enum Heard {
 impl Looks {
     /// `folders`: where skins are looked for; the first of a name counts. What cannot be read is told on the page.
     pub fn new(folders: &[PathBuf], plain: Vec<Plain>) -> Looks {
-        let mut looks = Looks { skin: plain.first().map_or(String::new(), |one| one.id.clone()), plain, skins: vec![], folders: folders.to_vec(), bad: vec![], folder: None, canvas: None, picture: None, scheme: 0, own: BTreeMap::new(), kept: None };
+        let mut looks = Looks { skin: plain.first().map_or(String::new(), |one| one.id.clone()), plain, skins: vec![], folders: folders.to_vec(), bad: vec![], folder: None, canvas: None, picture: None, icons: String::new(), own_icons: vec![], looked_at: false, strips: Default::default(), scheme: 0, own: BTreeMap::new(), kept: None };
         looks.look_again();
         looks
     }
@@ -101,6 +109,7 @@ impl Looks {
     /// Reads all skins from the disk.
     pub fn look_again(&mut self) {
         (self.skins, self.bad) = (vec![], vec![]);
+        self.strips.borrow_mut().clear();
         for one in skin::find(&self.folders) {
             match one.skin {
                 Ok(skin) => self.skins.push((one.id, skin)),
@@ -115,6 +124,47 @@ impl Looks {
             return None;
         }
         self.skins.iter().find(|(id, _)| *id == self.skin).map(|(_, skin)| skin)
+    }
+
+    /// In `icons`: those of the program itself, whatever the skin is.
+    pub const OWN: &'static str = "*own";
+
+    /// The skin whose icons are used: usually the chosen one, but the user can take those of another one. None: the program's own.
+    pub fn icons_from(&self) -> Option<&Skin> {
+        match self.icons.as_str() {
+            "" => self.chosen(),
+            Looks::OWN => None,
+            // (It is not there any more: as usual.)
+            id => self.skins.iter().find(|(one, _)| one == id).map(|(_, skin)| skin).or_else(|| self.chosen()),
+        }
+    }
+
+    /// What can be chosen, in the order of the window.
+    fn icon_ids(&self) -> Vec<String> {
+        let own = (!self.own_icons.is_empty()).then(|| Looks::OWN.to_owned());
+        std::iter::once(String::new()).chain(own).chain(self.skins.iter().filter(|(_, skin)| skin.has_icons()).map(|(id, _)| id.clone())).collect()
+    }
+
+    /// A few icons side by side.
+    fn strip(&self, id: &str, dark: bool) -> String {
+        const SHOWN: [&[&str]; 4] = [&["folder"], &["edit-find", "system-search"], &["document-save", "document-open"], &["settings", "settings-configure", "configure", "view-more"]];
+        let key = (if id.is_empty() { format!("\n{}", self.skin) } else { id.to_owned() }, dark);
+        if let Some(known) = self.strips.borrow().get(&key) {
+            return known.clone();
+        }
+        let skin = match id {
+            "" => self.chosen(),
+            Looks::OWN => None,
+            id => self.skins.iter().find(|(one, _)| one == id).map(|(_, skin)| skin),
+        };
+        let ink = Rgb::from_u32(NEUTRAL[usize::from(dark)][1]);
+        let all: String = SHOWN.iter().enumerate().filter_map(|(at, names)| {
+            let svg = skin.and_then(|skin| skin.icon(names, ink)).or_else(|| self.own_icons.get(at).map(|svg| svg.replace("#444444", &ink.text()).into_bytes()))?;
+            Some(format!("<image x=\"{}\" y=\"1\" width=\"22\" height=\"22\" href=\"data:image/svg+xml;base64,{}\"/>", at * 27, base64(&svg)))
+        }).collect();
+        let strip = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"104\" height=\"24\" viewBox=\"0 0 104 24\">{all}</svg>");
+        self.strips.borrow_mut().insert(key, strip.clone());
+        strip
     }
 
     /// The skin that is called like this in English: for programs whose files had the names, not the folders.
@@ -178,6 +228,18 @@ impl Looks {
         let name = |part: usize| if part == 6 { self.canvas.clone() } else { Some(words::part(part, l).to_owned()) };
         settings.colours = now.all().into_iter().enumerate().filter_map(|(part, value)| Some(Colour { part, value: value?, own: own[part].is_some(), name: name(part)? })).collect();
         settings.show("colours", !settings.colours.is_empty());
+        let ids = self.icon_ids();
+        settings.show("icons", ids.len() > 1 && self.looked_at);
+        if self.looked_at {
+            let dark = self.is_dark(system);
+            let name = |id: &str| match id {
+                "" => words::ICONS_OF_SKIN[l].to_owned(),
+                Looks::OWN => self.plain.first().map_or(String::new(), |plain| plain.name.clone()),
+                id => self.skins.iter().find(|(one, _)| one == id).map_or(String::new(), |(_, skin)| skin.name(language).to_owned()),
+            };
+            settings.icon_sets = ids.iter().map(|id| (name(id), self.strip(id, dark))).collect();
+        }
+        let icons = ids.iter().position(|id| *id == self.icons).unwrap_or(0);
         // (A skin that is always the same has nothing to choose from.)
         let always = self.chosen().and_then(Skin::always_dark);
         settings.enable("scheme", always.is_none());
@@ -196,7 +258,7 @@ impl Looks {
         if let (Some(line), Some(folder)) = (settings.line_mut("skins-folder"), &self.folder) {
             line.what = format!("{} {}", words::MORE_SKINS_WHAT[l], folder.display());
         }
-        for (key, at) in [("scheme", self.scheme), ("skin", self.place())] {
+        for (key, at) in [("scheme", self.scheme), ("skin", self.place()), ("icons", icons)] {
             if settings.get(key).is_some_and(|value| value.at() != at) {
                 settings.set(key, at);
             }
@@ -226,6 +288,14 @@ impl Looks {
                     self.skin = id;
                     keep
                 })
+            }
+            Event::Changed { key, value: Value::At(at) } if key == "icons" => self.icon_ids().get(*at).cloned().map_or(Heard::Nothing, |id| {
+                self.icons = id;
+                keep
+            }),
+            Event::Opened { page } if page == "appearance" && !self.looked_at => {
+                self.looked_at = true;
+                Heard::Seen
             }
             Event::Pressed { key, button: 1 } if key == "skins-folder" => {
                 self.look_again();
@@ -296,6 +366,36 @@ mod tests {
         let looks = Looks::new(&[folder.clone()], vec![Plain::new("", "Usual", None)]);
         assert!(looks.bad.is_empty() && looks.skins.len() == std::fs::read_dir(&folder).unwrap().count(), "{:?}", looks.bad);
         assert!(looks.skins.iter().all(|(id, _)| folder.join(id).join("LICENSE.txt").is_file() || !folder.join(id).join("icons").exists()), "icons say where they are from");
+    }
+
+    #[test]
+    fn icons_of_another_skin() {
+        let folder = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/skins"));
+        if !folder.is_dir() {
+            return;
+        }
+        let mut looks = Looks::new(&[folder], vec![Plain::new("", "Papirus", None)]);
+        looks.own_icons = vec!["<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_owned()];
+        let mut settings = Settings::new("en");
+        looks.fill_page(&mut settings);
+        looks.fill(&mut settings, "en", true);
+        assert!(settings.icon_sets.is_empty() && !settings.line("icons").unwrap().shown, "nothing is read before somebody looks");
+        assert_eq!(looks.hear(&Event::Opened { page: "appearance".into() }, false, true), Heard::Seen);
+        assert_eq!(looks.hear(&Event::Opened { page: "appearance".into() }, false, true), Heard::Nothing);
+        looks.fill(&mut settings, "en", true);
+        let names: Vec<&str> = settings.icon_sets.iter().map(|(name, _)| name.as_str()).collect();
+        assert!(names[..2] == ["Like the skin", "Papirus"] && names.contains(&"Breeze") && !names.contains(&"Midnight"), "only those with icons: {names:?}");
+        assert!(settings.icon_sets.iter().skip(2).all(|(_, svg)| svg.matches("<image").count() == 4), "each shows four");
+        // Without a skin, and with the icons of one; then the other way round.
+        assert!(looks.icons_from().is_none());
+        let breeze = names.iter().position(|name| *name == "Breeze").unwrap();
+        assert_eq!(looks.hear(&changed("icons", breeze), false, true), Heard::Keep);
+        assert!(looks.icons == "breeze" && looks.icons_from().unwrap().name("en") == "Breeze" && looks.chosen().is_none());
+        looks.skin = "garuda".to_owned();
+        assert_eq!(looks.hear(&changed("icons", 1), false, true), Heard::Keep);
+        assert!(looks.icons_from().is_none() && looks.chosen().is_some());
+        looks.icons = "gone".to_owned();
+        assert_eq!(looks.icons_from().unwrap().name("en"), "Garuda", "it is not there any more");
     }
 
     #[test]

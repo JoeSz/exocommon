@@ -1066,9 +1066,35 @@ export component More inherits Rectangle {
     }
 }
 
+// How it is with something that takes long: 1 paused, 2 done, 3 stuck.
+export component State inherits HorizontalLayout {
+    in property <int> state;
+    in property <string> text;
+    property <color> ink: root.state == 2 ? ExoLook.good : root.state == 3 ? ExoLook.bad : ExoLook.quiet;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        if root.state != 1: Image {
+            width: 15px;
+            height: 15px;
+            source: root.state == 2 ? @image-url("icons/act-done.svg") : @image-url("icons/act-warn.svg");
+            colorize: root.ink;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        Say {
+            text: root.text;
+            color: root.ink;
+        }
+    }
+}
+
 // How much of something is done, 0 to 100.
 export component Progress inherits Rectangle {
     in property <float> percent;
+    // 0 goes on, 1 paused, 2 done, 3 stuck
+    in property <int> state;
     height: 5px;
     border-radius: 2.5px;
     background: ExoLook.raised;
@@ -1081,7 +1107,7 @@ export component Progress inherits Rectangle {
         x: 0px;
         width: parent.width * clamp(root.percent, 0, 100) / 100;
         border-radius: 2.5px;
-        background: ExoLook.accent;
+        background: root.state == 1 ? ExoLook.quiet : root.state == 2 ? ExoLook.good : root.state == 3 ? ExoLook.bad : ExoLook.accent;
         animate width {
             duration: 200ms;
         }

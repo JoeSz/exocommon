@@ -8,9 +8,9 @@
 //     }
 
 import { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords } from "look.slint";
-import { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, SpinBox, Switch, Toggle } from "controls.slint";
-import { Colours, SkinGrid } from "appearance.slint";
-import { Banner, ColorField, ColorPicker, Order, Slider, Table, Ways } from "lists.slint";
+import { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, State, SpinBox, Switch, Toggle } from "controls.slint";
+import { Colours, IconGrid, SkinGrid } from "appearance.slint";
+import { Banner, ColorField, Order, Slider, Table, Ways } from "lists.slint";
 
 export { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords }
 export { Banner, Slider, Ways }
@@ -20,6 +20,10 @@ component Buttons inherits HorizontalLayout {
     in property <ExoLine> line;
     spacing: 8px;
     alignment: end;
+    if root.line.state-name != "": State {
+        state: root.line.state;
+        text: root.line.state-name;
+    }
     for name[at] in root.line.buttons: Button {
         text: name;
         enabled: root.line.enabled;
@@ -81,7 +85,7 @@ component One inherits VerticalLayout {
         name: root.line.name;
         what: root.line.what;
         bad: root.line.bad;
-        plain: root.line.percent >= 0 || (root.open && root.line.kind == 22);
+        plain: root.line.percent >= 0;
         wrong: root.line.wrong;
         other: root.line.other;
         usual => {
@@ -111,7 +115,6 @@ component One inherits VerticalLayout {
         }
         if root.line.kind == 22: ColorField {
             line: root.line;
-            open <=> root.open;
         }
         if root.line.kind == 14: KeysField {
             text: root.line.text;
@@ -255,9 +258,6 @@ component One inherits VerticalLayout {
         if root.line.buttons.length > 0 || root.line.menu.length > 0: Buttons {
             line: root.line;
         }
-    }
-    if root.open && root.line.kind == 22: ColorPicker {
-        line: root.line;
     }
     if root.line.kind == 17: VerticalLayout {
         padding-top: 4px;
@@ -613,13 +613,26 @@ component One inherits VerticalLayout {
     if root.line.kind == 13: Colours {
         colours: Exo.colours;
     }
+    if root.line.kind == 25: Setting {
+        name: root.line.name;
+        what: root.line.what;
+        plain: true;
+    }
+    if root.line.kind == 25: IconGrid {
+        sets: Exo.icon-sets;
+        chosen: root.line.at;
+        choose(at) => {
+            Exo.chosen(root.line.id, at);
+        }
+    }
     if root.line.percent >= 0: VerticalLayout {
         padding-bottom: 10px;
         Progress {
             percent: root.line.percent;
+            state: root.line.state;
         }
     }
-    if (root.line.kind >= 10 && root.line.kind != 14 && root.line.kind != 17 && root.line.kind != 18 && root.line.kind != 22) || (root.open && root.line.kind == 22) || root.line.percent >= 0 || (root.line.full && root.line.kind != 0): Line { }
+    if (root.line.kind >= 10 && root.line.kind != 14 && root.line.kind != 17 && root.line.kind != 18 && root.line.kind != 22) || root.line.percent >= 0 || (root.line.full && root.line.kind != 0): Line { }
 }
 
 // Some of the lines of the page, for a part that the program draws itself: with several things of its own, and lines between them.

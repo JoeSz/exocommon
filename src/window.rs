@@ -76,6 +76,7 @@ macro_rules! settings_window {
                 $crate::__exo_on!(this, exo, on_coloured, |all, place, value, done| all.coloured(place.max(0) as usize, Some($crate::skin::Rgb([value.red(), value.green(), value.blue()])), done));
                 $crate::__exo_on!(this, exo, on_colour_typed, |all, place, text, done| all.colour_typed(place.max(0) as usize, &text, done));
                 $crate::__exo_on!(this, exo, on_colour_back, |all, place| if place < 0 { vec![$crate::Event::Colour { part: None, value: None, done: true }] } else { all.coloured(place as usize, None, true) });
+                $crate::__exo_on!(this, exo, on_finish, |all| all.finish());
                 $crate::__exo_on!(this, exo, on_usual_again, |all, id| all.usual_again(id));
                 $crate::__exo_on!(this, exo, on_unfold, |all, id| all.unfold(id));
                 $crate::__exo_on!(this, exo, on_placed, |all, id, from, to| all.placed(id, from.max(0) as usize, to.max(0) as usize));
@@ -197,8 +198,8 @@ macro_rules! settings_window {
                         id: one.id, kind: one.kind as i32, name: one.name.as_str().into(), what: one.what.as_str().into(), bad: one.bad, enabled: one.enabled, first: first_line, on: one.value.is_on() || colours || one.kind == $crate::Kind::Fold && all.is_unfolded(&one.key),
                         has_switch: matches!(one.value, $crate::Value::On(_)), text: if one.kind == $crate::Kind::Keys { $crate::keys::shown(one.value.text(), all.language).into() } else { one.value.text().into() }, many: names(one.value.many()), hint: one.hint.as_str().into(), at: first, second, names: names(&one.names),
                         icons: ::slint::ModelRc::new(::slint::VecModel::from(one.icons.iter().map(|name| ExoSettings::icon(name)).collect::<Vec<_>>())),
-                        picture: one.picture, least: one.least, most: one.most, step: one.step, unit: one.unit.as_str().into(), buttons: names(&one.buttons), menu: names(&one.menu), icon: ExoSettings::icon(&one.icon),
-                        badge: one.badge.as_str().into(), tone: one.tone, wide: one.wide, full: one.full, read_only: one.read_only, percent: one.percent, part: one.part, inside: !one.inside.is_empty(),
+                        picture: one.picture, least: one.least, most: one.most, step: one.step, unit: one.unit.as_str().into(), buttons: names(one.buttons_now()), menu: names(&one.menu), icon: ExoSettings::icon(&one.icon),
+                        badge: one.badge.as_str().into(), tone: one.tone, wide: one.wide, full: one.full, read_only: one.read_only, percent: one.percent, state: one.state() as i32, state_name: $crate::words::state(one.state(), all.language).into(), part: one.part, inside: !one.inside.is_empty(),
                         other: one.usual.as_ref().is_some_and(|usual| *usual != one.value), wrong: one.wrong.as_str().into(), secret: one.secret, veiled: one.veiled().is_some(), tail: one.veiled().unwrap_or_default().into(), whats: names(&one.whats), separators: one.separators, color: ::slint::Color::from_rgb_u8(color.0[0], color.0[1], color.0[2]),
                         entries: ::slint::ModelRc::new(::slint::VecModel::from(one.value.order().iter().map(entry).collect::<Vec<_>>())),
                         rows: ::slint::ModelRc::new(::slint::VecModel::from(one.value.rows().iter().map(|row| ExoRow { cells: names(row) }).collect::<Vec<_>>())), turn: one.turn,
@@ -246,6 +247,10 @@ macro_rules! settings_window {
                 if !exo.get_skins().iter().eq(skins.iter().cloned()) {
                     exo.set_skins(::slint::ModelRc::new(::slint::VecModel::from(skins)));
                 }
+                let sets = all.icon_sets.iter().map(|(name, svg)| ExoIcons { name: name.as_str().into(), picture: ExoSettings::icon(svg) }).collect::<Vec<_>>();
+                if !exo.get_icon_sets().iter().eq(sets.iter().cloned()) {
+                    exo.set_icon_sets(::slint::ModelRc::new(::slint::VecModel::from(sets)));
+                }
                 let colours: Vec<ExoColour> = all.colours.iter().map(|one| ExoColour { name: one.name.as_str().into(), value: color(one.value), text: one.value.text().into(), own: one.own }).collect();
                 // (Row by row: the mouse may be on one of them just now.)
                 let old = exo.get_colours();
@@ -257,7 +262,7 @@ macro_rules! settings_window {
                 let w = &$crate::words::WORDS;
                 exo.set_words(ExoWords {
                     search: w.search[l].into(), nothing: w.nothing[l].into(), cancel: w.cancel[l].into(), ok: w.ok[l].into(), browse: w.browse[l].into(), cut: w.cut[l].into(), copy: w.copy[l].into(), paste: w.paste[l].into(),
-                    select_all: w.select_all[l].into(), all_back: w.all_back[l].into(), back: w.back[l].into(), change: w.change[l].into(), press: w.press[l].into(), no_key: w.no_key[l].into(), take_away: w.take_away[l].into(),
+                    select_all: w.select_all[l].into(), all_back: w.all_back[l].into(), back: w.back[l].into(), change: w.change[l].into(), press: w.press[l].into(), no_key: w.no_key[l].into(), take_away: w.take_away[l].into(), take_away_window: w.close[l].into(),
                     add_folder: w.add_folder[l].into(), remove: w.remove[l].into(), usual: w.usual[l].into(), reveal: w.reveal[l].into(), add_line: w.add_line[l].into(), add_row: w.add_row[l].into(),
                 });
             }

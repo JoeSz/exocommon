@@ -28,6 +28,7 @@ export struct ExoWords {
     press: string,
     no-key: string,
     take-away: string,
+    take-away-window: string,
     add-folder: string,
     remove: string,
     usual: string,
@@ -86,6 +87,12 @@ export struct ExoSkin {
     picture: image,
 }
 
+// A set of icons, with a few of them in one picture.
+export struct ExoIcons {
+    name: string,
+    picture: image,
+}
+
 export struct ExoColour {
     name: string,
     value: color,
@@ -97,7 +104,7 @@ export struct ExoColour {
 export struct ExoLine {
     id: int,
     // 0 head, 1 note, 2 switch, 3 list, 4 pills, 5 number, 6 text, 7 folder, 8 only buttons, 9 two numbers, 10 item, 11 long text, 12 skins, 13 colours, 14 keys, 15 folders,
-    // 16 picture, 17 banner, 18 slider, 19 ways, 20 fold, 21 order, 22 colour, 23 to a page, 24 table
+    // 16 picture, 17 banner, 18 slider, 19 ways, 20 fold, 21 order, 22 colour, 23 to a page, 24 table, 25 sets of icons
     kind: int,
     name: string,
     what: string,
@@ -128,8 +135,10 @@ export struct ExoLine {
     // The field below the name, as wide as the page.
     full: bool,
     read-only: bool,
-    // A bar; -1: none.
+    // A bar; -1: none. And how it is with it: 0 goes on, 1 paused, 2 done, 3 stuck.
     percent: int,
+    state: int,
+    state-name: string,
     many: [string],
     // It is not as usual: an arrow leads back.
     other: bool,
@@ -162,6 +171,7 @@ export global Exo {
     in property <[ExoFound]> found;
     in property <[ExoSkin]> skins;
     in property <[ExoColour]> colours;
+    in property <[ExoIcons]> icon-sets;
     // The pictures of the skins that the program has drawn. 0: it has none.
     in property <length> card-width;
     in property <length> card-height;
@@ -218,6 +228,8 @@ export global Exo {
     callback colour-typed(int, string, bool);
     // -1: all of them.
     callback colour-back(int);
+    // What was written and not left yet counts.
+    callback finish();
     callback ok();
     callback cancel();
 }

@@ -384,6 +384,14 @@ impl Skin {
         first.as_ref().or(second.as_ref()).cloned().unwrap_or_default()
     }
 
+    /// Whether it brings icons at all, and not only colours.
+    pub fn has_icons(&self) -> bool {
+        match &self.files {
+            Files::Folder(folder) => folder.join("icons").is_dir(),
+            Files::Zip(zip) => zip.files.keys().any(|name| name.starts_with("icons/") && name.ends_with(".svg")),
+        }
+    }
+
     /// Its icons have one colour: a program may give them that of the place where they stand.
     pub fn is_one_color(&self) -> bool {
         self.one_color

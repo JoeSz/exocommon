@@ -109,6 +109,17 @@ pub enum Kind {
     /// Leads to another page.
     Go = 23,
     Table = 24,
+    /// Sets of icons, each with a few of them ([`Settings::icon_sets`]).
+    Icons = 25,
+}
+
+/// How it is with something that takes long. (Done it is by itself, at 100.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Run {
+    #[default]
+    Goes,
+    Paused,
+    Stuck,
 }
 
 /// Something in a list that can be sorted. A line between two of them is [`Entry::LINE`].
@@ -130,6 +141,24 @@ impl Entry {
 
     pub fn new(id: &str, name: impl Into<String>, icon: &str) -> Entry {
         Entry { id: id.to_owned(), name: name.into(), icon: icon.to_owned(), ..Entry::default() }
+    }
+}
+
+impl Line {
+    /// Of its bar: 0 goes on (or there is none), 1 paused, 2 done, 3 stuck.
+    pub fn state(&self) -> usize {
+        match self.run {
+            _ if self.percent < 0 || self.level => 0,
+            _ if self.percent >= 100 => 2,
+            Run::Goes => 0,
+            Run::Paused => 1,
+            Run::Stuck => 3,
+        }
+    }
+
+    /// Those that are there now.
+    pub fn buttons_now(&self) -> &[String] {
+        if self.state() == 2 { &self.done_buttons } else { &self.buttons }
     }
 }
 
@@ -168,6 +197,11 @@ pub struct Line {
     pub read_only: bool,
     /// How much of it is done, 0 to 100; -1: no bar.
     pub percent: i32,
+    pub run: Run,
+    /// The buttons that stand there instead of the others once it is done.
+    pub done_buttons: Vec<String>,
+    /// The bar only shows how full something is: 100 is not the end of anything.
+    pub level: bool,
     pub shown: bool,
     pub enabled: bool,
     /// Counts at once, also in a window with "OK": the looks.
@@ -292,6 +326,8 @@ pub struct Settings {
     /// Of every line that was changed since the window was opened: how it was before.
     before: BTreeMap<String, Value>,
     pub skins: Vec<SkinCard>,
+    /// The sets of icons that can be chosen: the name, and a few of them as one SVG.
+    pub icon_sets: Vec<(String, String)>,
     pub card: CardSize,
     pub colours: Vec<Colour>,
     wanted: String,
@@ -394,6 +430,7 @@ impl Settings {
         // (Looks::fill shows these two when there is something to say.)
         page = page.add(Kind::Note, "skins-bad", "", "", Value::None).bad(true).shown(false);
         page = page.add(Kind::Colours, "colours", words::COLOURS[l], words::COLOURS_WHAT[l], Value::None);
+        page = page.add(Kind::Icons, "icons", words::ICONS[l], words::ICONS_WHAT[l], Value::At(0)).at_once().shown(false);
         page.item("skins-folder", "folder", words::MORE_SKINS[l], "", None).buttons(&[words::OPEN_FOLDER[l], words::LOOK_AGAIN[l]]).shown(false)
     }
 
@@ -829,7 +866,7 @@ impl Settings {
             return self.page_chosen(page);
         }
         let mut events = self.finish();
-        events.extend(self.by_id(id).map(|line| Event::Pressed { key: line.key.clone(), button }));
+        events.extend(self.by_id(id).map(|line| Event::Pressed { key: line.key.clone(), button: if line.state() == 2 { line.buttons.len() + button } else { button } }));
         events
     }
 
@@ -984,7 +1021,7 @@ impl<'a> Maker<'a> {
         *self.count += 1;
         let line = Line {
             key: key.to_owned(), kind, name: name.into(), what: what.into(), bad: false, value, names: vec![], icons: vec![], picture: 0, hint: String::new(), least: 0, most: 100, step: 1, unit: String::new(),
-            buttons: vec![], menu: vec![], icon: String::new(), badge: String::new(), tone: 0, wide: 230, full: false, read_only: false, percent: -1, shown: true, enabled: true, at_once: false, part: self.part, inside: self.inside.clone(), usual: None, wrong: String::new(), secret: false, api_key: false, stored: None, checked: false, whats: vec![], entries: vec![], separators: false, turn: 0, id: *self.count,
+            buttons: vec![], menu: vec![], icon: String::new(), badge: String::new(), tone: 0, wide: 230, full: false, read_only: false, percent: -1, run: Run::Goes, done_buttons: vec![], level: false, shown: true, enabled: true, at_once: false, part: self.part, inside: self.inside.clone(), usual: None, wrong: String::new(), secret: false, api_key: false, stored: None, checked: false, whats: vec![], entries: vec![], separators: false, turn: 0, id: *self.count,
         };
         let at = self.at.unwrap_or(self.page.lines.len());
         self.page.lines.insert(at, line);
@@ -1246,8 +1283,27 @@ impl<'a> Maker<'a> {
     }
 
     /// A bar below it, 0 to 100; -1: none.
+    /// At 100 it is done: it says so, and its buttons go away (there is nothing left to pause); `done_buttons` are there then.
     pub fn progress(mut self, percent: i32) -> Self {
         self.last().percent = percent;
+        self
+    }
+
+    /// Paused, or stuck (say why with the text of the line).
+    pub fn run(mut self, run: Run) -> Self {
+        self.last().run = run;
+        self
+    }
+
+    /// Once it is done, for example "Once more". In `Pressed` they come after the usual ones: with one usual button the first of these is number 1.
+    pub fn done_buttons(mut self, names: &[&str]) -> Self {
+        self.last().done_buttons = names.iter().map(|name| (*name).to_owned()).collect();
+        self
+    }
+
+    /// A bar that only shows how full something is, as a disk: without a state.
+    pub fn level(mut self, percent: i32) -> Self {
+        (self.last().percent, self.last().level) = (percent, true);
         self
     }
 
@@ -1329,6 +1385,23 @@ mod tests {
         assert_eq!((all.counted(size, true, 700), all.counted(size, false, 900)), (vec![changed("size", (800, 700))], vec![changed("size", (900, 700))]));
         assert_eq!(all.cancel(), [Event::Close]);
         assert!(!all.get("tray").unwrap().is_on(), "nothing is taken back");
+    }
+
+    #[test]
+    fn something_that_takes_long() {
+        let mut all = Settings::new("en");
+        all.page("index", "Index", "").button("index", "Index", "", "Pause").progress(62).done_buttons(&["Once more"]).button("disk", "Disk", "", "Clean up").level(100);
+        let (index, disk) = (id(&all, "index"), id(&all, "disk"));
+        let pressed = |all: &mut Settings, id| all.pressed(id, 0).pop();
+        assert_eq!((all.line("index").unwrap().state(), pressed(&mut all, index)), (0, Some(Event::Pressed { key: "index".into(), button: 0 })));
+        let line = all.line_mut("index").unwrap();
+        for (percent, run, state) in [(62, Run::Paused, 1), (62, Run::Stuck, 3), (100, Run::Goes, 2), (100, Run::Paused, 2)] {
+            (line.percent, line.run) = (percent, run);
+            assert_eq!(line.state(), state);
+        }
+        assert_eq!(line.buttons_now(), ["Once more"]);
+        assert_eq!(pressed(&mut all, index), Some(Event::Pressed { key: "index".into(), button: 1 }));
+        assert_eq!((all.line("disk").unwrap().state(), pressed(&mut all, disk)), (0, Some(Event::Pressed { key: "disk".into(), button: 0 })), "full is not done");
     }
 
     #[test]
@@ -1565,7 +1638,7 @@ mod tests {
         let mut all = Settings::new("en");
         all.appearance(0, &[], 0, 0).before("skins").switch("clear", "Clear menus", "", true).number("size", "Size", "", 8..=20, 10).unit("pt");
         let keys: Vec<_> = all.pages[0].lines.iter().map(|line| line.key.as_str()).collect();
-        assert_eq!(keys, ["", "scheme", "clear", "size", "skins", "skin", "skins-bad", "colours", "skins-folder"]);
+        assert_eq!(keys, ["", "scheme", "clear", "size", "skins", "skin", "skins-bad", "colours", "icons", "skins-folder"]);
         assert_eq!((all.line("size").unwrap().unit.as_str(), all.lines().len()), ("pt", 7));
     }
 

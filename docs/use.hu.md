@@ -86,7 +86,7 @@ Ami több programban is megvan, az `all.common(kulcs)`: a neve és az ikonja min
 | `go` | másik lapra visz |
 | `head`, `note` | cím (ha kell, `.buttons()` gombokkal), magyarázat |
 
-Az utolsó sorhoz még hozzátehető: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (a mező a név alatt, teljes szélességben), `.read_only()` (csak másolható), `.progress(40)` (folyamatjelző), `.usual(15)` (ha át van írva, nyíl visz vissza), `.secret()` (jelszó, csak kattintásra látszik), `.api_key()` (ugyanaz, de az utolsó négy betűje látszik), `.stored("4f2a")` (a kulcstárban van: az ablak csak ezt a négy betűt kapja meg, a kulcsot soha), `.wrong("…")` (miért nem használható), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (az OK előtt is érvényes).
+Az utolsó sorhoz még hozzátehető: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (a mező a név alatt, teljes szélességben), `.read_only()` (csak másolható), `.progress(40)` (folyamatjelző; 100-nál kiírja, hogy kész, a `.run(Run::Paused)` és a `.run(Run::Stuck)` azt, hogy szünetel vagy megakadt, a `.done_buttons(&[…])` az akkori gombok; a `.level(40)` csak azt mutatja, mennyire van tele valami), `.usual(15)` (ha át van írva, nyíl visz vissza), `.secret()` (jelszó, csak kattintásra látszik), `.api_key()` (ugyanaz, de az utolsó négy betűje látszik), `.stored("4f2a")` (a kulcstárban van: az ablak csak ezt a négy betűt kapja meg, a kulcsot soha), `.wrong("…")` (miért nem használható), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (az OK előtt is érvényes).
 Ha egy `list` értéke `Value::NOT_CHOSEN`, a `.hint()` szövege látszik benne. Ami később érkezik (a gép programjai), az a `line_mut("kulcs")` útján kerül be: `names`, `buttons`, `menu`; a `folder` sornak is lehet `.menu()`-je.
 A beírt szövegről a program akkor értesül, ha a felhasználó elhagyja a mezőt, Entert nyom, vagy bármi mást csinál (másik lap, gomb, az ablak bezárása), mindig a másik esemény előtt. Mielőtt maga a program kilép, hívd a `settings.finish()`-t.
 Ugyanaz a kulcs két lapon is szerepelhet: mindkettő ugyanazt mutatja. A keresőnek mindegy az ékezet és a kis- vagy nagybetű; a Ctrl+F az ablakban bárhonnan odavisz (ha a program saját része maga dolgozza fel a Ctrl+F-et, akkor ott az marad), az Esc bezárja az ablakot.
@@ -136,6 +136,8 @@ all.appearance(looks.scheme, &["English", "Deutsch", "Magyar"], language, looks.
 settings.edit(|all| looks.fill(all, "hu", system_is_dark));
 settings.dress(&looks.colors(system_is_dark));
 ```
+
+**Ikonok.** A felhasználó egy másik skin ikonjait is választhatja, a színek maradnak: `(looks.icons, looks.own_icons) = (own.icons.clone(), negy_svg)`, és ahol a program ikont vesz ki a skinből, ott a `looks.icons_from()` kell, nem a `looks.chosen()`. A `looks.icons` ugyanúgy mentendő, mint a `looks.skin`. A program négy ikonja (mappa, keresés, mentés, beállítások) csak a kártyához kell; nélkülük a saját készlete nem választható.
 
 Minden eseménynél: `looks.hear(&event, asks, system_is_dark)`. Ha a válasz `Seen`, a program fesse újra magát; ha `Keep`, mentse is el. A fájlban a színek helye marad a megszokott:
 `[own-colors."paper".dark]`.

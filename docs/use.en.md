@@ -86,7 +86,7 @@ Pages that several programs have are made with `all.common(key)`: their name and
 | `go` | leads to another page |
 | `head`, `note` | a heading (with `.buttons()` if needed), an explanation |
 
-More about the last line: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (the field below the name, as wide as the page), `.read_only()` (only to copy), `.progress(40)` (a bar), `.usual(15)` (an arrow leads back when it was changed), `.secret()` (a password, shown after a click), `.api_key()` (the same, but with its last four letters), `.stored("4f2a")` (it lies in the keyring: the window only gets these letters, never the key), `.wrong("…")` (why it cannot be used), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (counts before OK).
+More about the last line: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (the field below the name, as wide as the page), `.read_only()` (only to copy), `.progress(40)` (a bar; at 100 it says that it is done, `.run(Run::Paused)` and `.run(Run::Stuck)` that it is paused or stuck, `.done_buttons(&[…])` are the buttons for then; `.level(40)` only shows how full something is), `.usual(15)` (an arrow leads back when it was changed), `.secret()` (a password, shown after a click), `.api_key()` (the same, but with its last four letters), `.stored("4f2a")` (it lies in the keyring: the window only gets these letters, never the key), `.wrong("…")` (why it cannot be used), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (counts before OK).
 A `list` with `Value::NOT_CHOSEN` shows its `.hint()`. What comes later (programs of the computer) goes in with `line_mut("key")`: `names`, `buttons`, `menu`; a `folder` can have a `.menu()`, too.
 A text is told when its field is left, with Enter, and always before the next thing that the user does (another page, a button, closing the window). Before the program itself ends, call `settings.finish()`.
 The same key may stand on two pages: both show the same. The search does not mind accents or capital letters; Ctrl+F leads to it from everywhere in the window (a part of the program's own that accepts Ctrl+F itself keeps it), Esc closes the window.
@@ -136,6 +136,8 @@ all.appearance(looks.scheme, &["English", "Deutsch", "Magyar"], language, looks.
 settings.edit(|all| looks.fill(all, "en", system_is_dark));
 settings.dress(&looks.colors(system_is_dark));
 ```
+
+**Icons.** The user can take the icons of another skin and keep the colours: `(looks.icons, looks.own_icons) = (own.icons.clone(), four_svgs)`, and wherever the program takes an icon out of the skin it asks `looks.icons_from()` and not `looks.chosen()`. `looks.icons` is saved like `looks.skin`. The four icons of the program (folder, search, saving, settings) are only for the card; without them its own set cannot be chosen.
 
 With every event: `looks.hear(&event, asks, system_is_dark)`. If it says `Seen`, the program paints itself anew; if it says `Keep`, it saves it, too. In the file the colours stay where they were:
 `[own-colors."paper".dark]`.
