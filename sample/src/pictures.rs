@@ -85,6 +85,13 @@ pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {
     shoot("25-picked");
     send(WindowEvent::KeyPressed { text: slint::SharedString::from(char::from(Key::Escape)) });
     send(WindowEvent::KeyReleased { text: slint::SharedString::from(char::from(Key::Escape)) });
+    // The mouse stands on one of the icons of the program: its name comes after a moment, and goes when the mouse goes.
+    settings.open("general").expect("no window possible");
+    wait(50);
+    send(WindowEvent::PointerMoved { position: LogicalPosition::new(984.0, 171.0) });
+    wait(450);
+    shoot("26-name-of-an-icon");
+    send(WindowEvent::PointerMoved { position: LogicalPosition::new(600.0, 640.0) });
     // Something is written, and at once another page is chosen: it is kept, and stands there again.
     settings.open("general").expect("no window possible");
     let name = || settings.read(|all| all.get("name").map(|value| value.text().to_owned())).unwrap_or_default();

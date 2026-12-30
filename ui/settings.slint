@@ -7,8 +7,8 @@
 //         SettingsFrame { if Exo.own == "toolbar": ToolbarPage { } }
 //     }
 
-import { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords } from "look.slint";
-import { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, State, SpinBox, Switch, Toggle } from "controls.slint";
+import { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoTip, ExoWords } from "look.slint";
+import { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, State, SpinBox, Switch, Tip, Toggle } from "controls.slint";
 import { Colours, IconGrid, SkinGrid } from "appearance.slint";
 import { Banner, ColorField, Order, Slider, Table, Ways } from "lists.slint";
 
@@ -727,7 +727,12 @@ component PageRow inherits Rectangle {
             x: parent.width - self.width;
             width: root.page.parent ? 32px : 0px;
             mouse-cursor: pointer;
+            property <bool> over: self.has-hover;
+            changed over => {
+                ExoTip.point(self.over, Exo.words.below, self.absolute-position, self.width, self.height);
+            }
             clicked => {
+                ExoTip.hide();
                 Exo.fold(root.page.id);
             }
         }
@@ -880,6 +885,8 @@ export component SettingsFrame inherits Rectangle {
     // Keys only arrive where something has the keyboard. The field that had it goes away with its page, so the list takes it then.
     property <int> opened: Exo.shown;
     changed opened => {
+        // (What the mouse was on may have gone away with its page.)
+        ExoTip.hide();
         pages.focus();
     }
     init => {
@@ -969,4 +976,6 @@ export component SettingsFrame inherits Rectangle {
             }
         }
     }
+    // Above everything.
+    Tip { }
 }

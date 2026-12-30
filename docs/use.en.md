@@ -149,6 +149,10 @@ Without a skin of its own (`None` above) the window has the colours of the syste
 
 The page itself says which skins cannot be used and why, and when a skin is always light or dark. The program only hears `Pressed` with `"skins-folder"`, button 0: open the folder.
 
+## Names of icons
+
+While the mouse stands on an icon without a text, its name is shown beside it. The controls here do that by themselves; `.pictures(…)` shows the names that the program gives, so they have to be translated. In a part of its own a program uses `Button { tip: … }`, `Cross { name: … }` or `Press { tip: … }`.
+
 ## The skins
 
 All skins are in `skins/` of this package, for all programs together; no program keeps a copy. A new skin or a new icon is put in here. For a finished program: `bash ../exocommon/tools/pack-skins.sh FOLDER` (the folder in which the program is).

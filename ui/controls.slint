@@ -2,7 +2,7 @@
 // No frames. All of them work with Tab, the arrows and the space bar, too. (Made for ExoAgent, brought further in ExoImageViewer.)
 // The names and properties of Button, LineEdit, SpinBox and ChoiceBox are those of std-widgets.
 
-import { Exo, ExoLook } from "look.slint";
+import { Exo, ExoLook, ExoTip } from "look.slint";
 
 export component Say inherits Text {
     color: ExoLook.text;
@@ -90,7 +90,13 @@ export component Chevron inherits Path {
 // Lies over something that can be pressed: with the mouse, or with Tab and the space bar.
 export component Press inherits Rectangle {
     in property <bool> enabled: true;
-    out property <bool> has-hover: area.has-hover;
+    // Said beside it while the mouse is on it: of an icon without a text. (Also when it cannot be pressed now.)
+    in property <string> tip;
+    property <bool> over: area.has-hover;
+    changed over => {
+        ExoTip.point(root.over, root.tip, root.absolute-position, root.width, root.height);
+    }
+    out property <bool> has-hover: area.has-hover && root.enabled;
     out property <bool> focused: keys.has-focus;
     callback clicked();
     // One of the arrow keys: -1 back, 1 on.
@@ -116,16 +122,48 @@ export component Press inherits Rectangle {
     }
 
     area := TouchArea {
-        enabled: root.enabled;
+        enabled: root.enabled || root.tip != "";
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
-            root.clicked();
+            ExoTip.hide();
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// The name of an icon, once the mouse has stood on it for a moment: below it, or above it where there is no room. It lies over all of the window.
+export component Tip inherits Rectangle {
+    Timer {
+        interval: 350ms;
+        running: ExoTip.text != "" && !ExoTip.seen;
+        triggered => {
+            ExoTip.seen = true;
+        }
+    }
+    if ExoTip.seen: Rectangle {
+        width: min(said.preferred-width + 18px, root.width - 12px);
+        height: said.preferred-height + 9px;
+        x: clamp(ExoTip.left - root.absolute-position.x + ExoTip.wide / 2 - self.width / 2, 6px, root.width - self.width - 6px);
+        y: ExoTip.top - root.absolute-position.y + ExoTip.high + self.height + 10px > root.height ? ExoTip.top - root.absolute-position.y - self.height - 5px : ExoTip.top - root.absolute-position.y + ExoTip.high + 5px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: ExoLook.pointed;
+        background: ExoLook.raised;
+        said := Note {
+            width: parent.width - 18px;
+            text: ExoTip.text;
+            color: ExoLook.text;
+            wrap: no-wrap;
+            overflow: elide;
         }
     }
 }
 
 export component Button inherits Rectangle {
     in property <string> text;
+    in property <string> tip;
     in property <bool> primary;
     in property <bool> enabled: true;
     callback clicked();
@@ -156,6 +194,7 @@ export component Button inherits Rectangle {
 
     press := Press {
         enabled: root.enabled;
+        tip: root.tip;
         clicked => {
             if (root.enabled) {
                 root.clicked();
@@ -275,6 +314,7 @@ export component Pills inherits Rectangle {
 
             press := Press {
                 enabled: root.enabled;
+                tip: root.picture > 0px ? name : "";
                 clicked => {
                     root.choose(index);
                 }
@@ -698,6 +738,8 @@ export component Head inherits HorizontalLayout {
 // Only an icon to press: takes something away, if it has no other one.
 export component Cross inherits Rectangle {
     in property <string> name;
+    // (Not in a popup: the name would be shown below it.)
+    in property <bool> tips: true;
     in property <bool> enabled: true;
     in property <image> icon: @image-url("icons/act-cross.svg");
     in property <color> ink: ExoLook.text;
@@ -726,6 +768,7 @@ export component Cross inherits Rectangle {
 
     press := Press {
         enabled: root.enabled;
+        tip: root.tips ? root.name : "";
         clicked => {
             if (root.enabled) {
                 root.clicked();
@@ -860,6 +903,7 @@ export component BrowseField inherits HorizontalLayout {
         text: "…";
         enabled: root.enabled;
         accessible-label: Exo.words.browse;
+        tip: Exo.words.browse;
         clicked => {
             root.browse();
         }
@@ -1001,6 +1045,7 @@ export component More inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     accessible-role: button;
+    accessible-label: Exo.words.more;
     accessible-action-default => {
         press.clicked();
     }
@@ -1024,6 +1069,7 @@ export component More inherits Rectangle {
     }
 
     press := Press {
+        tip: Exo.words.more;
         clicked => {
             list.show();
         }

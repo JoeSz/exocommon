@@ -1,6 +1,6 @@
 // Lines that are more than a name with a control: a banner, a slider, ways to choose from, a list that is sorted by dragging, a table, one colour.
 
-import { Exo, ExoEntry, ExoLine, ExoLook } from "look.slint";
+import { Exo, ExoEntry, ExoLine, ExoLook, ExoTip } from "look.slint";
 import { Button, Chevron, Cross, Line, LineEdit, Note, Press, Say, Toggle } from "controls.slint";
 import { PickerPopup } from "appearance.slint";
 
@@ -288,6 +288,11 @@ export component Order inherits VerticalLayout {
 
             area := TouchArea {
                 property <length> pressed-at;
+                // (On the grip at its left.)
+                property <bool> on-grip: self.has-hover && !self.pressed && self.mouse-x < 30px;
+                changed on-grip => {
+                    ExoTip.point(self.on-grip, Exo.words.drag, self.absolute-position, 30px, self.height);
+                }
                 enabled: root.line.enabled;
                 mouse-cursor: self.pressed ? grabbing : grab;
                 pointer-event(event) => {
@@ -466,6 +471,7 @@ export component ColorField inherits HorizontalLayout {
             }
             area := Press {
                 enabled: root.line.enabled;
+                tip: Exo.words.change;
                 clicked => {
                     picker.show();
                 }

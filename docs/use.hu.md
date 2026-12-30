@@ -149,6 +149,10 @@ Ha skin nélkül nincs saját szín (fent a `None`), az ablak a rendszer színei
 
 Az oldal magától kiírja, melyik skin nem használható és miért, és azt is, ha egy skin csak világos vagy csak sötét. A program dolga csak a `Pressed`, `"skins-folder"`, 0. gomb: a mappa megnyitása.
 
+## Az ikonok neve
+
+Ha az egér egy szöveg nélküli ikonon áll, mellette megjelenik a neve. A csomag kezelői ezt maguktól tudják; a `.pictures(…)` a program által adott neveket mutatja, ezért azokat le kell fordítani. Saját részben: `Button { tip: … }`, `Cross { name: … }` vagy `Press { tip: … }`.
+
 ## A skinek
 
 Minden skin ennek a csomagnak a `skins/` mappájában van, az összes programé együtt; egyik program sem tart belőle másolatot. Új skin vagy új ikon ide kerül. A kész programhoz: `bash ../exocommon/tools/pack-skins.sh MAPPA` (az a mappa, amelyben a program van).

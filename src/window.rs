@@ -262,7 +262,7 @@ macro_rules! settings_window {
                 let w = &$crate::words::WORDS;
                 exo.set_words(ExoWords {
                     search: w.search[l].into(), nothing: w.nothing[l].into(), cancel: w.cancel[l].into(), ok: w.ok[l].into(), browse: w.browse[l].into(), cut: w.cut[l].into(), copy: w.copy[l].into(), paste: w.paste[l].into(),
-                    select_all: w.select_all[l].into(), all_back: w.all_back[l].into(), back: w.back[l].into(), change: w.change[l].into(), press: w.press[l].into(), no_key: w.no_key[l].into(), take_away: w.take_away[l].into(), take_away_window: w.close[l].into(),
+                    select_all: w.select_all[l].into(), all_back: w.all_back[l].into(), back: w.back[l].into(), change: w.change[l].into(), press: w.press[l].into(), no_key: w.no_key[l].into(), take_away: w.take_away[l].into(), take_away_window: w.close[l].into(), more: w.more[l].into(), drag: w.drag[l].into(), below: w.below[l].into(),
                     add_folder: w.add_folder[l].into(), remove: w.remove[l].into(), usual: w.usual[l].into(), reveal: w.reveal[l].into(), add_line: w.add_line[l].into(), add_row: w.add_row[l].into(),
                 });
             }

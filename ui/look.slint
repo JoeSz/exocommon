@@ -29,6 +29,9 @@ export struct ExoWords {
     no-key: string,
     take-away: string,
     take-away-window: string,
+    more: string,
+    drag: string,
+    below: string,
     add-folder: string,
     remove: string,
     usual: string,
@@ -235,6 +238,32 @@ export global Exo {
 }
 
 // All colours follow from those of the skin (or of the system).
+// What is under the mouse, if it is only an icon: its name, shown after a moment (`Tip` in controls.slint).
+export global ExoTip {
+    out property <string> text;
+    out property <length> left;
+    out property <length> top;
+    out property <length> wide;
+    out property <length> high;
+    in-out property <bool> seen;
+    public function point(on: bool, text: string, at: Point, wide: length, high: length) {
+        if (on && text != "") {
+            root.seen = false;
+            root.text = text;
+            root.left = at.x;
+            root.top = at.y;
+            root.wide = wide;
+            root.high = high;
+        } else if (!on && text == root.text) {
+            root.hide();
+        }
+    }
+    public function hide() {
+        root.text = "";
+        root.seen = false;
+    }
+}
+
 export global ExoLook {
     out property <color> window: Exo.colors.window.alpha > 0 ? Exo.colors.window : Palette.background;
     out property <color> text: Exo.colors.text.alpha > 0 ? Exo.colors.text : Palette.foreground;
