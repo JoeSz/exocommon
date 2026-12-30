@@ -1,0 +1,155 @@
+# How to use the settings window
+
+Languages: English · [magyar](use.hu.md)
+
+A program only lists its settings. Everything else comes from here: the frame, the list at the left with its search, the controls, the page Appearance, the skins, the colours that can be
+changed by hand, and its own texts in three languages. It works with the mouse, and with Tab, the arrows and the space bar, and looks the same in every style of Slint (Qt, Fluent).
+
+## 1. Putting it in
+
+```toml
+[dependencies]
+exocommon = { path = "../exocommon" }
+
+[build-dependencies]
+exocommon-build = { path = "../exocommon/build-help" }
+```
+
+`build.rs`: one line beside those that are there.
+
+```rust
+.with_library_paths(exocommon_build::library())
+```
+
+The `.slint` file of the program. `export { Exo }` stands where the main file exports the rest, too.
+
+```slint
+import { SettingsFrame, Exo } from "@exo/settings.slint";
+export { Exo }
+
+export component SettingsWindow inherits Window {
+    SettingsFrame {
+        // Only what is special: the program draws it itself, below the lines of the page or between them.
+        if Exo.own == "toolbar": ToolbarPage { }
+    }
+}
+```
+
+In Rust, right after `include_modules!`:
+
+```rust
+slint::include_modules!();
+exocommon::settings_window!(SettingsWindow);
+```
+
+## 2. Listing the settings
+
+```rust
+fn list(all: &mut Settings, own: &Own) {
+    all.common("general")
+        .head(tr("Program"))
+        .switch("tray", tr("Icon in the tray"), tr("Beside the clock."), own.tray)
+        .list("start", tr("At the start"), "", &[tr("Empty window"), tr("The last folder")], own.start)
+        .pair("preview", tr("Size of the preview"), "", 16..=4096, own.preview).unit("px");
+    all.common("plugins").group();
+    all.page("ocr", tr("Text in pictures"), "words").below();   // below Plugins, with the lines of a tree
+}
+```
+
+The texts come from the program, translated already. The first word is always the **key**: a change comes back under it, so take the name that stands in the settings file.
+
+A page can have several things of the program's own, with lines between them: `.own("ai").within(1).switch(…)`, and in the `.slint` file
+`if Exo.own == "ai": VerticalLayout { OllamaPart { } Lines { part: 1; } PlacesPart { } }`. A part above the skins: `all.appearance(…).before("skins").own("layouts")`.
+
+Pages that several programs have are made with `all.common(key)`: their name and icon are the same everywhere. Which pages there are, and in which order, each program decides; the usual one is `general`, `appearance` (see 4), `view`, `favourites`, `programs`, `system`, then the program's own, then `plugins` with their pages, last `status`.
+
+| Line | What it is for |
+|---|---|
+| `switch` | on or off |
+| `list`, `pills` | one of several: a list that opens, or a few short words next to each other |
+| `pictures` | one of a few pictures in their own colours: the icon of the program |
+| `number`, `pair` | a number, or two in one line (width × height) |
+| `text`, `long_text` | a text of one line, or of several |
+| `folder` | a folder or a file, with a button to look for it |
+| `folders` | several folders, each can be taken out, one more can be added |
+| `keys` | a combination of keys ("Ctrl+Print"), pressed after a click on "Change"; `exocommon::keys` has the names |
+| `button` | only a button, or several with `.buttons()` |
+| `picture` | only to look at: a QR code |
+| `item` | icon, name, explanation, if needed with a switch, buttons and a menu behind three dots: a plugin, a model, a server |
+| `ways` | one of several below each other, each with its explanation |
+| `slider` | a number, by dragging |
+| `color` | one colour, with a picker |
+| `order` | entries that are sorted by dragging, each with its icon and a switch: a toolbar. `.separators()`: lines between them; `Entry { own: true, .. }`: can be taken out |
+| `table` | rows with a text in each column |
+| `banner` | something that has to be seen, with a button if needed: 0 said, 1 good, 2 bad, 3 a warning |
+| `fold` … `fold_end` | lines that are only shown after a click |
+| `go` | leads to another page |
+| `head`, `note` | a heading (with `.buttons()` if needed), an explanation |
+
+More about the last line: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (the field below the name, as wide as the page), `.read_only()` (only to copy), `.progress(40)` (a bar), `.usual(15)` (an arrow leads back when it was changed), `.secret()` (a password, shown after a click), `.api_key()` (the same, but with its last four letters), `.stored("4f2a")` (it lies in the keyring: the window only gets these letters, never the key), `.wrong("…")` (why it cannot be used), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (counts before OK).
+A `list` with `Value::NOT_CHOSEN` shows its `.hint()`. What comes later (programs of the computer) goes in with `line_mut("key")`: `names`, `buttons`, `menu`; a `folder` can have a `.menu()`, too.
+The same key may stand on two pages: both show the same. The search does not mind accents or capital letters.
+For pages: `.group()` (a line above it in the list), `.below()` (moved in below the one before), `.own("name")` (a part of the program's own stands here, lines that are added after it stand below it; one for each page), `.also(&[…])` (the search finds this, too, in that part).
+
+A part that scrolls itself (a long list, something to drag) takes the room that is left: `frame := SettingsFrame { if Exo.own == "keys": KeysPage { height: frame.rest; } }`.
+
+The names of the icons are in [src/icons.rs](../src/icons.rs); for one of your own give the whole text of its SVG.
+
+## 3. The window, and what happens
+
+```rust
+let settings = ExoSettings::new(&window, all, move |settings, event| match event {
+    Event::Changed { key, value } => own.change(&key, &value),       // counts at once
+    Event::Kept(changed) => own.keep(&changed),                      // after OK, everything that is different
+    Event::Browse { key } => ask_for_a_folder(&key),                 // then: settings.enter(&key, path), or settings.add(&key, path) for `folders`
+    Event::Pressed { key, button } => …,
+    _ => (),
+});
+settings.open("plugins");                                            // opens it on this page
+settings.edit(|all| all.show("server", false));                      // hides, blocks or changes a line
+settings.edit(|all| all.wrong("server", "…"));                        // says what is wrong with it; empty: nothing
+settings.edit(|all| all.set("tray", true));                           // changed elsewhere, in a menu: always tell the window, too
+settings.edit(|all| all.again(|all| list(all, &own)));               // another language: all lines anew
+```
+
+**There are two ways**, the program chooses:
+
+| | |
+|---|---|
+| `Settings::new("en")` | everything counts at once, there is no OK |
+| `Settings::with_ok("en")` | Cancel and OK; the looks are seen at once, and Cancel brings them back, too |
+
+As long as something is wrong, OK leads to that line instead of closing the window. To check before OK, add `.checked()` to the line: each change comes as `Event::Draft`.
+
+## 4. Skins and colours
+
+```rust
+// One or more looks without a skin; the first word is what stands in the file for "skin". None: without a skin the colours of the system
+let mut looks = Looks::new(&skin_folders, vec![Plain::new("", "Papirus", Some(own_colors)), Plain::new("*system", tr("System"), None)]);
+(looks.scheme, looks.skin, looks.own) = (own.scheme, own.skin.clone(), own.own_colors.clone());
+looks.folder = Some(own_skins);                                      // "More skins" with its buttons; without it the line is not there
+looks.canvas = Some(tr("Around the video"));                         // the seventh colour, only if the program has one
+
+all.appearance(looks.scheme, &["English", "Deutsch", "Magyar"], language, looks.place())
+    .before("skins").switch("clear", tr("Slightly transparent menus"), "", own.clear);   // lines of the program's own, above the skins
+settings.edit(|all| looks.fill(all, "en", system_is_dark));
+settings.dress(&looks.colors(system_is_dark));
+```
+
+With every event: `looks.hear(&event, asks, system_is_dark)`. If it says `Seen`, the program paints itself anew; if it says `Keep`, it saves it, too. In the file the colours stay where they were:
+`[own-colors."paper".dark]`.
+
+The cards of the skins are a small picture in their colours. A program can draw its own: `looks.picture = Some((CardSize { width: 120, height: 72, around: false }, |sample| …))` gives an SVG for
+each skin (`sample.colors`, `sample.dark`, `sample.icon(&["folder"], OUR_SVG, x, y, side)`); the frame, the names, mouse and keys stay with the window. `around`: the frame goes around the name, too.
+
+Without a skin of its own (`None` above) the window has the colours of the system: a program that lets the user choose light or dark has to change those itself (the palette of Qt, `Palette.color-scheme`).
+
+The page itself says which skins cannot be used and why, and when a skin is always light or dark. The program only hears `Pressed` with `"skins-folder"`, button 0: open the folder.
+
+## Trying it
+
+```bash
+cargo run --release -p exocommon-sample -- --skins ../ExoImageViewer/skins
+cargo run --release -p exocommon-sample -- --ok --light
+cargo run --release -p exocommon-sample --no-default-features --features qt
+```

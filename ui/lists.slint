@@ -1,0 +1,511 @@
+// Lines that are more than a name with a control: a banner, a slider, ways to choose from, a list that is sorted by dragging, a table, one colour.
+
+import { Exo, ExoEntry, ExoLine, ExoLook } from "look.slint";
+import { Button, Chevron, Cross, Line, LineEdit, Note, Press, Say, Toggle } from "controls.slint";
+import { Picker } from "appearance.slint";
+
+export component Banner inherits Rectangle {
+    in property <string> text;
+    // 0 only said, 1 good, 2 bad, 3 a warning
+    in property <int> tone;
+    property <color> ink: root.tone == 1 ? ExoLook.good : root.tone == 2 ? ExoLook.bad : root.tone == 3 ? ExoLook.warn : ExoLook.ink;
+    border-radius: 8px;
+    background: root.ink.mix(ExoLook.window, 0.14);
+    HorizontalLayout {
+        padding: 9px;
+        padding-left: 12px;
+        spacing: 11px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: root.tone >= 2 ? @image-url("icons/act-warn.svg") : @image-url("icons/act-info.svg");
+                colorize: root.ink;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Say {
+                text: root.text;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+export component Slider inherits Rectangle {
+    in-out property <int> value;
+    in property <int> minimum;
+    in property <int> maximum: 100;
+    in property <int> step-size: 1;
+    in property <bool> enabled: true;
+    callback moved(int);
+    property <float> part: (root.value - root.minimum) / max(1, root.maximum - root.minimum);
+    function set(to: float) {
+        root.value = clamp(round(to / root.step-size) * root.step-size, root.minimum, root.maximum);
+        root.moved(root.value);
+    }
+
+    min-height: ExoLook.high;
+    max-height: ExoLook.high;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: slider;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step-size;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => {
+        root.set(root.value + root.step-size);
+    }
+    accessible-action-decrement => {
+        root.set(root.value - root.step-size);
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.set(root.value - root.step-size);
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.set(root.value + root.step-size);
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: ExoLook.raised;
+        Rectangle {
+            x: 0px;
+            width: root.part * parent.width;
+            border-radius: 2px;
+            background: ExoLook.accent;
+        }
+    }
+    Rectangle {
+        x: root.part * (parent.width - self.width);
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: ExoLook.accent;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: ExoLook.text;
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function at() {
+            root.set(root.minimum + clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1) * (root.maximum - root.minimum));
+        }
+        moved => {
+            self.at();
+        }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                self.at();
+            }
+        }
+    }
+}
+
+// One of several, below each other, each with what it means.
+export component Ways inherits VerticalLayout {
+    in property <[string]> names;
+    in property <[string]> whats;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    callback selected(int);
+    function choose(at: int) {
+        if (root.enabled && at >= 0 && at < root.names.length && at != root.current-index) {
+            root.current-index = at;
+            root.selected(at);
+        }
+    }
+
+    opacity: root.enabled ? 1 : 0.5;
+    for name[at] in root.names: Rectangle {
+        border-radius: 7px;
+        background: area.has-hover ? ExoLook.well : transparent;
+        border-width: area.focused ? 2px : 0px;
+        border-color: ExoLook.accent;
+        accessible-role: radio-button;
+        accessible-label: name;
+        accessible-checked: at == root.current-index;
+        accessible-action-default => {
+            root.choose(at);
+        }
+        HorizontalLayout {
+            padding: 6px;
+            padding-left: 4px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: at == root.current-index ? 5px : 1.5px;
+                    border-color: at == root.current-index ? ExoLook.accent : ExoLook.quiet;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Say {
+                    text: name;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                if root.whats[at] != "": Note {
+                    text: root.whats[at];
+                }
+            }
+        }
+
+        area := Press {
+            enabled: root.enabled;
+            clicked => {
+                root.choose(at);
+            }
+            moved(step) => {
+                root.choose(root.current-index + step);
+            }
+        }
+    }
+}
+
+component OrderRow inherits Rectangle {
+    in property <ExoEntry> entry;
+    in property <bool> chosen;
+    border-radius: 6px;
+    border-width: root.chosen ? 1px : 0px;
+    border-color: ExoLook.accent;
+    background: ExoLook.well;
+    HorizontalLayout {
+        padding-left: 7px;
+        // (The switch and the cross stand above this, in the list.)
+        padding-right: 60px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 16px;
+                height: 16px;
+                source: @image-url("icons/act-grip.svg");
+                colorize: ExoLook.quiet;
+            }
+        }
+        if root.entry.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Image {
+                width: 20px;
+                height: 20px;
+                source: root.entry.icon;
+                colorize: root.entry.coloured ? transparent : ExoLook.text;
+                opacity: root.entry.on ? 1 : 0.5;
+            }
+        }
+        if !root.entry.line: Say {
+            horizontal-stretch: 1;
+            text: root.entry.name;
+            color: root.entry.on ? ExoLook.text : ExoLook.quiet;
+            overflow: elide;
+        }
+        if root.entry.line: VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Rectangle {
+                height: 1px;
+                background: ExoLook.quiet;
+            }
+        }
+    }
+}
+
+// Entries that are dragged to another place. With the keyboard: the arrows choose one, with Ctrl they move it, the space bar switches it.
+export component Order inherits VerticalLayout {
+    in property <ExoLine> line;
+    property <[ExoEntry]> entries: root.line.entries;
+    property <length> tall: ExoLook.size * 2.4;
+    property <int> chosen: -1;
+    // What is being dragged, and where it is now.
+    property <int> from: -1;
+    property <int> to: -1;
+    property <length> dragged;
+    // So fast the page goes along when the mouse is at its edge.
+    property <length> speed;
+    function follow() {
+        root.to = clamp(round(root.dragged / root.tall), 0, root.entries.length - 1);
+    }
+    function move(at: int, step: int) {
+        if (at >= 0 && at + step >= 0 && at + step < root.entries.length) {
+            Exo.placed(root.line.id, at, at + step);
+            root.chosen = at + step;
+        }
+    }
+
+    spacing: 8px;
+    keys := FocusScope {
+        enabled: root.line.enabled;
+        height: root.entries.length * root.tall;
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                if (event.modifiers.control) {
+                    root.move(root.chosen, event.text == Key.UpArrow ? -1 : 1);
+                } else {
+                    root.chosen = clamp(root.chosen + (event.text == Key.UpArrow ? -1 : 1), 0, root.entries.length - 1);
+                }
+                return accept;
+            }
+            if (event.text == " " && root.chosen >= 0 && !root.entries[root.chosen].line) {
+                Exo.entry-turned(root.line.id, root.chosen, !root.entries[root.chosen].on);
+                return accept;
+            }
+            reject
+        }
+        for entry[at] in root.entries: slot := Rectangle {
+            property <int> place: (root.from < 0 || at == root.from) ? at : (at > root.from && at <= root.to) ? at - 1 : (at < root.from && at >= root.to) ? at + 1 : at;
+            y: self.place * root.tall;
+            height: root.tall - 3px;
+            opacity: at == root.from ? 0 : 1;
+            accessible-role: list-item;
+            accessible-label: entry.name;
+            accessible-checkable: !entry.line;
+            accessible-checked: entry.on;
+            OrderRow {
+                entry: entry;
+                chosen: at == root.chosen && keys.has-focus;
+            }
+
+            area := TouchArea {
+                property <length> pressed-at;
+                enabled: root.line.enabled;
+                mouse-cursor: self.pressed ? grabbing : grab;
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                        self.pressed-at = self.mouse-y;
+                        root.chosen = at;
+                        keys.focus();
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        if (root.from >= 0 && root.to != root.from && event.kind == PointerEventKind.up) {
+                            Exo.placed(root.line.id, root.from, root.to);
+                            root.chosen = root.to;
+                        }
+                        root.from = -1;
+                        root.speed = 0px;
+                    }
+                }
+                moved => {
+                    // (A click with a trembling hand is no dragging.)
+                    if (root.from < 0 && abs(self.mouse-y - self.pressed-at) > 4px) {
+                        root.from = at;
+                    }
+                    if (root.from >= 0) {
+                        root.dragged = at * root.tall + self.mouse-y - self.pressed-at;
+                        root.follow();
+                        root.speed = self.absolute-position.y + self.mouse-y < Exo.view-top + 30px ? 8px : self.absolute-position.y + self.mouse-y > Exo.view-top + Exo.view-height - 30px ? -8px : 0px;
+                    }
+                }
+            }
+            if !entry.line: HorizontalLayout {
+                x: parent.width - self.width - 10px;
+                width: self.preferred-width;
+                VerticalLayout {
+                    alignment: center;
+                    Toggle {
+                        name: entry.name;
+                        enabled: root.line.enabled;
+                        init => {
+                            self.checked = entry.on;
+                        }
+                        toggled => {
+                            Exo.entry-turned(root.line.id, at, self.checked);
+                        }
+                    }
+                }
+            }
+            if entry.out: Cross {
+                x: parent.width - (entry.line ? 38px : 82px);
+                name: Exo.words.remove;
+                enabled: root.line.enabled;
+                clicked => {
+                    Exo.entry-out(root.line.id, at);
+                }
+            }
+        }
+        // Above all others.
+        if root.from >= 0: OrderRow {
+            y: clamp(root.dragged, -6px, (root.entries.length - 1) * root.tall + 6px);
+            height: root.tall - 3px;
+            entry: root.entries[root.from];
+            chosen: true;
+            background: ExoLook.pointed;
+        }
+        Timer {
+            interval: 16ms;
+            running: root.from >= 0 && root.speed != 0px;
+            triggered => {
+                property-before.value = Exo.offset;
+                Exo.offset = clamp(Exo.offset + root.speed, min(0px, Exo.view-height - Exo.view-long), 0px);
+                root.dragged -= Exo.offset - property-before.value;
+                root.follow();
+            }
+        }
+        property-before := Rectangle {
+            property <length> value;
+            visible: false;
+        }
+    }
+    if root.line.separators || root.line.buttons.length > 0: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        if root.line.separators: Button {
+            text: Exo.words.add-line;
+            enabled: root.line.enabled;
+            clicked => {
+                Exo.separated(root.line.id, root.chosen >= 0 ? root.chosen : root.entries.length);
+            }
+        }
+        for name[at] in root.line.buttons: Button {
+            text: name;
+            enabled: root.line.enabled;
+            clicked => {
+                Exo.pressed(root.line.id, at);
+            }
+        }
+    }
+}
+
+export component Table inherits VerticalLayout {
+    in property <ExoLine> line;
+    spacing: 5px;
+    if root.line.rows.length > 0: HorizontalLayout {
+        spacing: 6px;
+        padding-right: ExoLook.high + 6px;
+        for name in root.line.names: Note {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            text: name;
+            wrap: no-wrap;
+            overflow: elide;
+        }
+    }
+    for row[at] in root.line.rows: HorizontalLayout {
+        spacing: 6px;
+        for text[column] in row.cells: LineEdit {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            enabled: root.line.enabled;
+            init => {
+                self.text = text;
+            }
+            edited(new) => {
+                Exo.cell(root.line.id, at, column, new, false);
+            }
+            accepted(new) => {
+                Exo.cell(root.line.id, at, column, new, true);
+            }
+            left => {
+                Exo.cell(root.line.id, at, column, self.text, true);
+            }
+        }
+        Cross {
+            name: Exo.words.remove;
+            enabled: root.line.enabled;
+            clicked => {
+                Exo.row-out(root.line.id, at);
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Button {
+            text: Exo.words.add-row;
+            enabled: root.line.enabled;
+            clicked => {
+                Exo.row-added(root.line.id);
+            }
+        }
+        for name[at] in root.line.buttons: Button {
+            text: name;
+            enabled: root.line.enabled;
+            clicked => {
+                Exo.pressed(root.line.id, at);
+            }
+        }
+    }
+}
+
+// A colour and its name; a click on the colour opens the picker.
+export component ColorField inherits HorizontalLayout {
+    in property <ExoLine> line;
+    in-out property <bool> open;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 38px;
+            height: ExoLook.high - 4px;
+            border-radius: 6px;
+            background: root.line.color;
+            border-width: root.open || area.focused ? 2px : 1px;
+            border-color: root.open || area.focused || area.has-hover ? ExoLook.accent : ExoLook.pointed;
+            accessible-role: button;
+            accessible-label: root.line.text;
+            accessible-action-default => {
+                area.clicked();
+            }
+            area := Press {
+                enabled: root.line.enabled;
+                clicked => {
+                    root.open = !root.open;
+                }
+            }
+        }
+    }
+    LineEdit {
+        property <string> given: root.line.text;
+        property <int> turn: root.line.turn;
+        width: 96px;
+        enabled: root.line.enabled;
+        init => {
+            self.text = self.given;
+        }
+        changed given => {
+            self.text = self.given;
+        }
+        changed turn => {
+            self.text = self.given;
+        }
+        accepted(text) => {
+            Exo.color-typed(root.line.id, text);
+        }
+        left => {
+            if (self.text != self.given) {
+                Exo.color-typed(root.line.id, self.text);
+            }
+        }
+    }
+}
+
+export component ColorPicker inherits HorizontalLayout {
+    in property <ExoLine> line;
+    padding-bottom: 12px;
+    alignment: end;
+    Picker {
+        given: root.line.color;
+        pick(color, done) => {
+            Exo.color-picked(root.line.id, color);
+        }
+    }
+}

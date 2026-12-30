@@ -1,0 +1,23 @@
+# A small program that has nothing but settings: shows how the window is used, and makes its pictures.
+[package]
+name = "exocommon-sample"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+default = ["winit"]
+# As ExoAgent and all programs on Windows have it.
+winit = ["slint/backend-winit", "slint/renderer-femtovg"]
+# As ExoImageViewer, ExoImageBrowser and ExoMotion have it on Linux.
+qt = ["slint/backend-qt"]
+
+[dependencies]
+exocommon = { path = ".." }
+slint = { version = "1.19", default-features = false, features = ["std", "accessibility", "compat-1-2", "renderer-software", "software-renderer-path"] }
+png = "0.18"
+
+[build-dependencies]
+exocommon-build = { path = "../build-help" }
+slint-build = "1.19"

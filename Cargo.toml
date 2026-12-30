@@ -1,0 +1,32 @@
+# What the Exo programs (ExoAgent, ExoImageViewer, ExoImageBrowser, ExoMotion) have in common: the settings window and the skins.
+[workspace]
+members = [".", "build-help", "sample"]
+default-members = [".", "build-help"]
+resolver = "2"
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[package]
+name = "exocommon"
+description = "The settings window and the skins of the Exo programs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+# (No Slint here: the window is compiled by each program with its own features, see src/window.rs.)
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+flate2 = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

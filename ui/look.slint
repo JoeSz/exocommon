@@ -1,0 +1,249 @@
+// What all parts of the settings window share: the colours, the texts of the window itself, and what the program has said about its settings.
+// The program fills `Exo` through src/window.rs; nothing here has to be bound by hand.
+
+import { Palette } from "std-widgets.slint";
+
+// The colours of a skin; a transparent one: as the system has it.
+export struct ExoColors {
+    window: color,
+    text: color,
+    side: color,
+    accent: color,
+}
+
+// The texts that belong to the window, not to the program (src/words.rs).
+export struct ExoWords {
+    search: string,
+    nothing: string,
+    cancel: string,
+    ok: string,
+    browse: string,
+    cut: string,
+    copy: string,
+    paste: string,
+    select-all: string,
+    all-back: string,
+    back: string,
+    change: string,
+    press: string,
+    no-key: string,
+    take-away: string,
+    add-folder: string,
+    remove: string,
+    usual: string,
+    reveal: string,
+    add-line: string,
+    add-row: string,
+}
+
+// Something in a list that can be sorted.
+export struct ExoEntry {
+    name: string,
+    icon: image,
+    coloured: bool,
+    on: bool,
+    // Only a line between two of them.
+    line: bool,
+    // It can be taken out.
+    out: bool,
+}
+
+// A row of a table.
+export struct ExoRow {
+    cells: [string],
+}
+
+export struct ExoPage {
+    // Its place in the list of the program.
+    id: int,
+    title: string,
+    icon: image,
+    // In its own colours, not in that of the text.
+    coloured: bool,
+    // A thin line above it: a group begins.
+    first: bool,
+    // Below the page before it, with the lines of a tree.
+    below: bool,
+    last: bool,
+    // It has some below it, and they are shown.
+    parent: bool,
+    open: bool,
+}
+
+export struct ExoFound {
+    name: string,
+    page: string,
+}
+
+export struct ExoSkin {
+    name: string,
+    window: color,
+    text: color,
+    field: color,
+    button: color,
+    accent: color,
+    // Drawn by the program.
+    picture: image,
+}
+
+export struct ExoColour {
+    name: string,
+    value: color,
+    text: string,
+    own: bool,
+}
+
+// One thing on a page. Which of the fields count depends on its kind (src/settings.rs has the same numbers).
+export struct ExoLine {
+    id: int,
+    // 0 head, 1 note, 2 switch, 3 list, 4 pills, 5 number, 6 text, 7 folder, 8 only buttons, 9 two numbers, 10 item, 11 long text, 12 skins, 13 colours, 14 keys, 15 folders,
+    // 16 picture, 17 banner, 18 slider, 19 ways, 20 fold, 21 order, 22 colour, 23 to a page, 24 table
+    kind: int,
+    name: string,
+    what: string,
+    bad: bool,
+    enabled: bool,
+    first: bool,
+    on: bool,
+    has-switch: bool,
+    text: string,
+    hint: string,
+    at: int,
+    second: int,
+    names: [string],
+    icons: [image],
+    // The icons are pictures in their own colours, of this size, without names. 0: usual icons.
+    picture: int,
+    least: int,
+    most: int,
+    step: int,
+    unit: string,
+    buttons: [string],
+    menu: [string],
+    icon: image,
+    badge: string,
+    // 0 quiet, 1 good, 2 bad, 3 a warning
+    tone: int,
+    wide: int,
+    // The field below the name, as wide as the page.
+    full: bool,
+    read-only: bool,
+    // A bar; -1: none.
+    percent: int,
+    many: [string],
+    // It is not as usual: an arrow leads back.
+    other: bool,
+    // Why the value cannot be used.
+    wrong: string,
+    secret: bool,
+    // While nobody writes in it a secret is shown as a few dots, however long it is, and these letters after them.
+    veiled: bool,
+    tail: string,
+    whats: [string],
+    entries: [ExoEntry],
+    separators: bool,
+    rows: [ExoRow],
+    color: color,
+    // It stands within a fold.
+    inside: bool,
+    // Not 0: it stands within the program's own part (`Lines`).
+    part: int,
+    // It was set by the program, not by the user: the control takes it over.
+    turn: int,
+}
+
+export global Exo {
+    in property <ExoColors> colors;
+    in property <ExoWords> words;
+    in property <[ExoPage]> pages;
+    // Above the part that the program draws itself, and below it.
+    in property <[ExoLine]> lines;
+    in property <[ExoLine]> more;
+    in property <[ExoFound]> found;
+    in property <[ExoSkin]> skins;
+    in property <[ExoColour]> colours;
+    // The pictures of the skins that the program has drawn. 0: it has none.
+    in property <length> card-width;
+    in property <length> card-height;
+    in property <bool> card-around;
+    // The chosen page; and the name of its own part, if the program draws one below its lines.
+    in property <int> page;
+    in property <string> own;
+    // Counts up when another page is shown: it begins at its top.
+    in property <int> shown;
+    // With "Cancel" and "OK" below; otherwise everything counts at once.
+    in property <bool> asks;
+    in-out property <length> size: 14px;
+    in-out property <string> mono: "monospace";
+    callback page-chosen(int);
+    callback moved(int);
+    callback fold(int);
+    callback look-for(string);
+    callback found-chosen(int);
+    callback turned(int, bool);
+    callback chosen(int, int);
+    // The line, its first (0) or second number (1), and the number.
+    callback counted(int, int, int);
+    // `done`: the field was left, or Enter.
+    callback written(int, string, bool);
+    callback browse(int);
+    callback usual-again(int);
+    callback unfold(int);
+    // A list that can be sorted: the line, from where, to where; the line, which one ...
+    callback placed(int, int, int);
+    callback entry-turned(int, int, bool);
+    callback entry-out(int, int);
+    callback separated(int, int);
+    // A table: the line, row, column, text, whether the field was left.
+    callback cell(int, int, int, string, bool);
+    callback row-added(int);
+    callback row-out(int, int);
+    callback color-typed(int, string);
+    callback color-picked(int, color);
+    // What the frame shows of the page: for something that is dragged beyond its edge.
+    in-out property <length> offset;
+    in-out property <length> view-top;
+    in-out property <length> view-height;
+    in-out property <length> view-long;
+    // The line, and which of its folders.
+    callback taken-out(int, int);
+    // The line, the key, Ctrl, Alt, Shift, Meta. True: that was a combination. An empty text takes the old one away.
+    callback caught(int, string, bool, bool, bool, bool) -> bool;
+    callback pressed(int, int);
+    callback menu-chosen(int, int);
+    callback skin-chosen(int);
+    // `done`: the mouse was let go.
+    callback coloured(int, color, bool);
+    callback colour-typed(int, string);
+    // -1: all of them.
+    callback colour-back(int);
+    callback ok();
+    callback cancel();
+}
+
+// All colours follow from those of the skin (or of the system).
+export global ExoLook {
+    out property <color> window: Exo.colors.window.alpha > 0 ? Exo.colors.window : Palette.background;
+    out property <color> text: Exo.colors.text.alpha > 0 ? Exo.colors.text : Palette.foreground;
+    out property <color> accent: Exo.colors.accent.alpha > 0 ? Exo.colors.accent : Palette.accent-background;
+    // The accent for something thin on the window, an icon: if it is nearly as bright as that, it goes towards the text.
+    out property <color> ink: abs((root.accent.red - root.window.red) * 0.3 + (root.accent.green - root.window.green) * 0.59 + (root.accent.blue - root.window.blue) * 0.11) < 90 ? root.accent.mix(root.text, 0.45) : root.accent;
+    // Black or white, whichever is better to read on it. (Some styles of Qt give a colour here that cannot be read.)
+    out property <color> on-accent: root.accent.red * 0.3 + root.accent.green * 0.59 + root.accent.blue * 0.11 > 150 ? #000000 : #ffffff;
+    out property <bool> dark: root.window.red * 0.3 + root.window.green * 0.59 + root.window.blue * 0.11 < 128;
+    out property <color> quiet: root.text.mix(root.window, root.dark ? 0.58 : 0.66);
+    // Something to write in, something chosen or to press, and a line between two things.
+    out property <color> well: root.text.mix(root.window, 0.055);
+    out property <color> raised: root.text.mix(root.window, 0.125);
+    out property <color> pointed: root.text.mix(root.window, 0.19);
+    // (Only just to be seen. Not from the border of the skin: with some, and without a skin, that can hardly be seen on the window.)
+    out property <color> line: root.text.mix(root.window, root.dark ? 0.072 : 0.1);
+    // The lines of the tree have to be seen.
+    out property <color> branch: root.text.mix(root.window, 0.24);
+    out property <color> side: Exo.colors.side.alpha > 0 ? Exo.colors.side : root.window.mix(#000000, root.dark ? 0.86 : 0.97);
+    out property <color> good: root.dark ? #7fd296 : #22703a;
+    out property <color> warn: root.dark ? #f0c26a : #8a5a00;
+    out property <color> bad: root.dark ? #ff9a90 : #b3261e;
+    out property <length> size: Exo.size;
+    out property <length> high: Exo.size * 2;
+}

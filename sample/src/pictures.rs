@@ -1,0 +1,139 @@
+//! Pictures of all pages without a screen, and a few clicks: what the user would see and do.
+
+use std::path::Path;
+use std::rc::Rc;
+use std::time::Duration;
+
+use exocommon::Value;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, PhysicalSize, PlatformError};
+
+use crate::{ExoSettings, SettingsWindow};
+
+struct Unseen(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Unseen {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+        Ok(self.0.clone())
+    }
+}
+
+pub fn without_a_screen() {
+    slint::platform::set_platform(Box::new(Unseen(MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer)))).expect("nothing was drawn before");
+}
+
+fn wait(milliseconds: u64) {
+    for _ in 0..milliseconds / 10 {
+        std::thread::sleep(Duration::from_millis(10));
+        slint::platform::update_timers_and_animations();
+    }
+}
+
+pub fn write(window: &SettingsWindow, file: &Path) {
+    let shot = window.window().take_snapshot().expect("a picture of the window");
+    let mut encoder = png::Encoder::new(std::fs::File::create(file).expect("the file"), shot.width(), shot.height());
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().and_then(|mut writer| writer.write_image_data(shot.as_bytes())).expect("the picture");
+}
+
+pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {
+    std::fs::create_dir_all(folder).expect("the folder for the pictures");
+    window.window().set_size(PhysicalSize::new(1040, 760));
+    settings.show().expect("no window possible");
+    let shoot = |name: &str| {
+        wait(150);
+        write(window, &folder.join(name).with_extension("png"));
+    };
+    let send = |event: WindowEvent| window.window().dispatch_event(event);
+    let click = |x: f32, y: f32| {
+        let position = LogicalPosition::new(x, y);
+        send(WindowEvent::PointerMoved { position });
+        send(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+        send(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+        wait(50);
+    };
+    let keys = |text: &str| {
+        for one in text.chars() {
+            send(WindowEvent::KeyPressed { text: one.into() });
+            send(WindowEvent::KeyReleased { text: one.into() });
+        }
+    };
+    let pages: Vec<String> = settings.read(|all| all.listed().iter().map(|(_, page, _)| page.key.clone()).collect());
+    for (at, page) in pages.iter().enumerate() {
+        settings.open(page).expect("no window possible");
+        shoot(&format!("{}-{page}", at + 1));
+    }
+    // A colour is opened: the middle one of those that there are.
+    settings.open("general").expect("no window possible");
+    // Something is looked for.
+    click(110.0, 28.0);
+    keys("ocr");
+    shoot("20-nothing-found");
+    keys(&String::from(char::from(Key::Backspace)).repeat(3));
+    keys("t");
+    shoot("21-found");
+    keys(&String::from(char::from(Key::Backspace)));
+    // The switch in the first line, by a click on its name; then it has to be off.
+    let before = settings.read(|all| all.get("tray").cloned());
+    click(340.0, 78.0);
+    let after = settings.read(|all| all.get("tray").cloned());
+    println!("the switch: {before:?} -> {after:?}");
+    assert_ne!(before, after, "a click turns it");
+    settings.edit(|all| all.set("tray", true));
+    shoot("22-set-by-the-program");
+    assert_eq!(settings.read(|all| all.get("tray").cloned()), Some(Value::On(true)));
+    with_the_mouse(window, settings, &shoot, &click, &keys, &send);
+}
+
+/// The page with everything: an entry is dragged to another place, a field of the table is written in, the slider is moved.
+fn with_the_mouse(window: &SettingsWindow, settings: &ExoSettings, shoot: &dyn Fn(&str), click: &dyn Fn(f32, f32), keys: &dyn Fn(&str), send: &dyn Fn(WindowEvent)) {
+    window.window().set_size(PhysicalSize::new(860, 2100));
+    settings.open("everything").expect("no window possible");
+    shoot("30-everything");
+    let order = || settings.read(|all| all.get("e-order").map(|value| value.order().iter().map(|(id, _)| id.clone()).collect::<Vec<_>>())).unwrap_or_default();
+    // (Where they are depends on the texts above them: so the first row is looked for, from below the heading on.)
+    let before = order();
+    let mut found = None;
+    for y in (1350..1650).step_by(8) {
+        let at = |y: f32| LogicalPosition::new(450.0, y);
+        send(WindowEvent::PointerMoved { position: at(y as f32) });
+        send(WindowEvent::PointerPressed { position: at(y as f32), button: PointerEventButton::Left });
+        for step in 1..=10 {
+            send(WindowEvent::PointerMoved { position: at(y as f32 + step as f32 * 7.0) });
+            wait(10);
+        }
+        if found.is_none() {
+            shoot("31-dragged");
+        }
+        send(WindowEvent::PointerReleased { position: at(y as f32 + 70.0), button: PointerEventButton::Left });
+        wait(50);
+        if order() != before {
+            found = Some(y);
+            break;
+        }
+    }
+    println!("dragged from {found:?}: {before:?} -> {:?}", order());
+    assert_eq!((order()[0].as_str(), order()[2].as_str()), ("save", "open"), "two rows down");
+    // Two letters one after the other: the field has to keep the keyboard.
+    let cell = || settings.read(|all| all.get("e-table").map(|value| value.rows()[0].join(" "))).unwrap_or_default();
+    let mut y = 1660.0;
+    while !cell().contains("ab") && y < 1900.0 {
+        click(540.0, y);
+        keys("ab");
+        // (Only what is left counts at once.)
+        keys("\n");
+        y += 12.0;
+    }
+    println!("the table: {}", cell());
+    assert!(cell().contains("ab"), "{}", cell());
+    let strength = || settings.read(|all| all.get("e-slider").map(Value::number));
+    let was = strength();
+    for y in (590..660).step_by(8) {
+        click(560.0, y as f32);
+    }
+    println!("the slider: {was:?} -> {:?}", strength());
+    assert!(strength() < was);
+    shoot("32-afterwards");
+}

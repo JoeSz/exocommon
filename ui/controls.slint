@@ -1,0 +1,1140 @@
+// The controls of the settings window: one line for each thing, its name and a short explanation at the left, what sets it at the right, a thin line below.
+// No frames. All of them work with Tab, the arrows and the space bar, too. (Made for ExoAgent, brought further in ExoImageViewer.)
+// The names and properties of Button, LineEdit, SpinBox and ChoiceBox are those of std-widgets.
+
+import { Exo, ExoLook } from "look.slint";
+
+export component Say inherits Text {
+    color: ExoLook.text;
+    font-size: ExoLook.size;
+    vertical-alignment: center;
+}
+
+// An explanation; `bad`: something went wrong.
+export component Note inherits Text {
+    in property <bool> bad;
+    color: root.bad ? ExoLook.bad : ExoLook.quiet;
+    font-size: ExoLook.size * 0.87;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+// Explanations between two lines.
+export component Hint inherits VerticalLayout {
+    in property <string> text;
+    in property <bool> bad;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    Note {
+        text: root.text;
+        bad: root.bad;
+    }
+}
+
+// Something longer than its place. The bar shows where one is, and can be moved with the mouse.
+export component Scroll inherits Rectangle {
+    in-out property <length> offset <=> flick.content-y;
+    // So high is what is in it.
+    in property <length> long;
+    clip: true;
+    flick := Flickable {
+        width: 100%;
+        height: 100%;
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, root.long);
+        @children
+    }
+
+    if root.long > root.height + 1px: Rectangle {
+        property <length> thumb: max(28px, root.height * root.height / root.long);
+        property <length> way: root.height - self.thumb - 4px;
+        x: parent.width - 9px;
+        width: 9px;
+        Rectangle {
+            x: 3px;
+            y: 2px - flick.content-y / (root.long - root.height) * parent.way;
+            width: area.has-hover || area.pressed ? 6px : 4px;
+            height: parent.thumb;
+            border-radius: self.width / 2;
+            background: area.has-hover || area.pressed ? ExoLook.quiet : ExoLook.pointed;
+        }
+
+        area := TouchArea {
+            property <length> from;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.from = self.mouse-y;
+                }
+            }
+            moved => {
+                flick.content-y = clamp(flick.content-y - (self.mouse-y - self.from) / parent.way * (root.long - root.height), root.height - root.long, 0px);
+                self.from = self.mouse-y;
+            }
+        }
+    }
+}
+
+export component Chevron inherits Path {
+    // To the right instead of down. (Not turned: without Qt and OpenGL nothing can be turned.)
+    in property <bool> right;
+    width: 9px;
+    height: 9px;
+    viewbox-width: 10;
+    viewbox-height: 10;
+    stroke: ExoLook.quiet;
+    stroke-width: 1.6px;
+    commands: root.right ? "M 3 1 L 7 5 L 3 9" : "M 1 3 L 5 7 L 9 3";
+}
+
+// Lies over something that can be pressed: with the mouse, or with Tab and the space bar.
+export component Press inherits Rectangle {
+    in property <bool> enabled: true;
+    out property <bool> has-hover: area.has-hover;
+    out property <bool> focused: keys.has-focus;
+    callback clicked();
+    // One of the arrow keys: -1 back, 1 on.
+    callback moved(int);
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) {
+                root.moved(-1);
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow) {
+                root.moved(1);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    min-height: ExoLook.high;
+    max-height: ExoLook.high;
+    min-width: name.preferred-width + 24px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: press.focused ? 2px : 0px;
+    border-color: root.primary ? ExoLook.text : ExoLook.accent;
+    background: root.primary ? (press.has-hover ? ExoLook.accent.mix(ExoLook.text, 0.88) : ExoLook.accent) : press.has-hover ? ExoLook.pointed : ExoLook.raised;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        press.clicked();
+    }
+    name := Say {
+        width: parent.width - 8px;
+        height: 100%;
+        text: root.text;
+        color: root.primary ? ExoLook.on-accent : ExoLook.text;
+        font-weight: root.primary ? 600 : 400;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+
+    press := Press {
+        enabled: root.enabled;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// On or off.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> name;
+    callback toggled();
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: press.focused ? 2px : 0px;
+    border-color: ExoLook.text;
+    background: root.checked ? ExoLook.accent : ExoLook.raised;
+    opacity: root.enabled ? 1 : 0.5;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: switch;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        press.clicked();
+    }
+    Rectangle {
+        x: root.checked ? 18px : 2px;
+        y: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.checked ? ExoLook.on-accent : ExoLook.dark ? #ffffff : ExoLook.window;
+        animate x {
+            duration: 90ms;
+        }
+    }
+
+    press := Press {
+        enabled: root.enabled;
+        clicked => {
+            if (root.enabled) {
+                root.checked = !root.checked;
+                root.toggled();
+            }
+        }
+    }
+}
+
+// A few short names next to each other, one is chosen.
+export component Pills inherits Rectangle {
+    in property <[string]> model;
+    in property <[image]> icons;
+    // Not 0: only the icons are shown, so large and in their own colours.
+    in property <length> picture;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    callback selected(string);
+    function choose(index: int) {
+        if (root.enabled && index >= 0 && index < root.model.length && index != root.current-index) {
+            root.current-index = index;
+            root.selected(root.model[index]);
+        }
+    }
+
+    border-radius: 7px;
+    background: root.picture > 0px ? transparent : ExoLook.well;
+    opacity: root.enabled ? 1 : 0.5;
+    min-height: root.picture > 0px ? root.picture + 14px : ExoLook.high;
+    max-height: self.min-height;
+    horizontal-stretch: 0;
+    HorizontalLayout {
+        spacing: root.picture > 0px ? 3px : 0px;
+        for name[index] in root.model: Rectangle {
+            border-radius: 7px;
+            border-width: press.focused || (root.picture > 0px && index == root.current-index) ? 2px : 0px;
+            border-color: ExoLook.accent;
+            background: index == root.current-index ? ExoLook.raised : root.picture > 0px && press.has-hover ? ExoLook.well : transparent;
+            accessible-role: button;
+            accessible-label: name;
+            accessible-checkable: true;
+            accessible-checked: index == root.current-index;
+            accessible-action-default => {
+                root.choose(index);
+            }
+            HorizontalLayout {
+                padding-left: root.picture > 0px ? 7px : root.icons.length > 0 ? 9px : 12px;
+                padding-right: self.padding-left;
+                spacing: 7px;
+                if root.picture > 0px: VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: root.picture;
+                        height: root.picture;
+                        source: root.icons[index];
+                    }
+                }
+                if root.picture <= 0px && root.icons.length > 0: VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: 17px;
+                        height: 17px;
+                        source: root.icons[index];
+                        colorize: index == root.current-index ? ExoLook.text : ExoLook.quiet;
+                    }
+                }
+                if root.picture <= 0px: Say {
+                    text: name;
+                    color: index == root.current-index || press.has-hover ? ExoLook.text : ExoLook.quiet;
+                }
+            }
+
+            press := Press {
+                enabled: root.enabled;
+                clicked => {
+                    root.choose(index);
+                }
+                moved(step) => {
+                    root.choose(root.current-index + step);
+                }
+            }
+        }
+    }
+}
+
+// One of several names: the chosen one with an arrow, the others in a list that opens.
+export component ChoiceBox inherits Rectangle {
+    in property <[string]> model;
+    // -1: none is chosen, the placeholder is shown.
+    in-out property <int> current-index;
+    in property <string> placeholder-text;
+    property <bool> chosen: root.current-index >= 0 && root.current-index < root.model.length;
+    in property <bool> enabled: true;
+    callback selected(string);
+    property <length> line: ExoLook.size * 2.15;
+    // (A longer list is scrolled.)
+    property <bool> long: root.model.length > 10;
+    function choose(index: int) {
+        if (index >= 0 && index < root.model.length && index != root.current-index) {
+            root.current-index = index;
+            root.selected(root.model[index]);
+        }
+    }
+
+    min-height: ExoLook.high;
+    max-height: ExoLook.high;
+    min-width: 60px;
+    preferred-width: name.preferred-width + 32px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: press.focused ? 2px : 0px;
+    border-color: ExoLook.accent;
+    background: press.has-hover ? ExoLook.well : transparent;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: combobox;
+    accessible-label: name.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        press.clicked();
+    }
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 5px;
+        spacing: 9px;
+        name := Say {
+            horizontal-stretch: 1;
+            text: root.chosen ? root.model[root.current-index] : root.placeholder-text;
+            color: root.chosen ? ExoLook.text : ExoLook.quiet;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Chevron { }
+        }
+    }
+
+    // As wide as the longest of them; takes no room here.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        measure := VerticalLayout {
+            width: self.preferred-width;
+            for entry in root.model.length > 40 ? [] : root.model: Say {
+                text: entry;
+            }
+        }
+    }
+
+    press := Press {
+        enabled: root.enabled;
+        clicked => {
+            if (root.enabled) {
+                list.show();
+            }
+        }
+        moved(step) => {
+            root.choose(root.current-index + step);
+        }
+    }
+
+    list := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 3px;
+        width: max(root.width, min(560px, measure.preferred-width + 40px));
+        height: (root.long ? 10 : root.model.length) * root.line + 10px;
+        Rectangle {
+            background: ExoLook.window;
+            border-width: 1px;
+            border-color: ExoLook.line;
+            border-radius: 9px;
+            Scroll {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                long: root.model.length * root.line;
+                VerticalLayout {
+                    y: 0px;
+                    height: self.preferred-height;
+                    alignment: start;
+                    for entry[index] in root.model: Rectangle {
+                        height: root.line;
+                        border-radius: 5px;
+                        background: index == root.current-index ? ExoLook.raised : one.has-hover ? ExoLook.well : transparent;
+                        accessible-role: list-item;
+                        accessible-label: entry;
+                        accessible-action-default => {
+                            one.clicked();
+                        }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: root.long ? 15px : 10px;
+                            Say {
+                                text: entry;
+                                overflow: elide;
+                            }
+                        }
+
+                        one := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.choose(index);
+                                list.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component LineEdit inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    // At the left of the text.
+    in property <image> icon;
+    in property <bool> enabled: true;
+    in property <bool> read-only;
+    in property <InputType> input-type;
+    // The text cannot be used: a red frame.
+    in property <bool> wrong;
+    // A few small dots instead of the text, and these letters after them: a secret, as long as nobody writes.
+    in property <bool> veiled;
+    in property <string> tail;
+    property <bool> hidden: root.veiled && root.input-type == InputType.password && !input.has-focus;
+    in property <TextHorizontalAlignment> horizontal-alignment;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    callback left();
+    forward-focus: input;
+    min-width: 60px;
+    preferred-width: 230px;
+    min-height: ExoLook.high;
+    max-height: ExoLook.high;
+    border-radius: 6px;
+    border-width: input.has-focus || root.wrong ? 1px : 0px;
+    border-color: root.wrong ? ExoLook.bad : ExoLook.accent;
+    background: ExoLook.well;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: text-input;
+    accessible-label: root.placeholder-text;
+    accessible-value: root.input-type == InputType.password ? "" : root.text;
+    accessible-enabled: root.enabled;
+    ContextMenuArea {
+        enabled: root.enabled;
+        Menu {
+            MenuItem {
+                title: Exo.words.cut;
+                enabled: !root.read-only;
+                activated => {
+                    input.cut();
+                }
+            }
+            MenuItem {
+                title: Exo.words.copy;
+                activated => {
+                    input.copy();
+                }
+            }
+            MenuItem {
+                title: Exo.words.paste;
+                enabled: !root.read-only;
+                activated => {
+                    input.paste();
+                }
+            }
+            MenuItem {
+                title: Exo.words.select-all;
+                activated => {
+                    input.select-all();
+                }
+            }
+        }
+
+        if root.icon.width > 0: Image {
+            x: 10px;
+            width: 16px;
+            height: 16px;
+            source: root.icon;
+            colorize: ExoLook.quiet;
+        }
+        frame := Rectangle {
+            x: root.icon.width > 0 ? 35px : 9px;
+            width: root.width - self.x - 9px;
+            clip: true;
+            if root.hidden: HorizontalLayout {
+                x: 0px;
+                width: self.preferred-width;
+                spacing: 4px;
+                for dot in 10: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: ExoLook.quiet;
+                    }
+                }
+                if root.tail != "": Say {
+                    text: root.tail;
+                }
+            }
+            if input.text == "" && !root.hidden: Say {
+                x: 0px;
+                width: 100%;
+                text: root.placeholder-text;
+                color: ExoLook.quiet;
+                opacity: 0.8;
+                horizontal-alignment: root.horizontal-alignment;
+                overflow: elide;
+            }
+            input := TextInput {
+                accessible-role: none;
+                // A text that is longer than the field follows the cursor.
+                property <length> moved;
+                property <bool> focused: self.has-focus;
+                x: min(0px, max(frame.width - self.width - 2px, self.moved));
+                width: max(frame.width - 2px, self.preferred-width);
+                height: 100%;
+                single-line: true;
+                enabled: root.enabled;
+                read-only: root.read-only;
+                input-type: root.input-type;
+                horizontal-alignment: root.horizontal-alignment;
+                vertical-alignment: center;
+                color: root.hidden ? transparent : ExoLook.text;
+                // (The dots of a password are as large as letters otherwise.)
+                font-size: root.input-type == InputType.password ? ExoLook.size * 0.62 : ExoLook.size;
+                letter-spacing: root.input-type == InputType.password ? 1.5px : 0px;
+                selection-background-color: ExoLook.accent;
+                selection-foreground-color: ExoLook.on-accent;
+                cursor-position-changed(place) => {
+                    if (place.x + self.moved < 6px) {
+                        self.moved = 6px - place.x;
+                    } else if (place.x + self.moved > frame.width - 8px) {
+                        self.moved = frame.width - 8px - place.x;
+                    }
+                }
+                changed focused => {
+                    if (!self.focused) {
+                        root.left();
+                    }
+                }
+                edited => {
+                    root.edited(self.text);
+                }
+                accepted => {
+                    root.accepted(self.text);
+                }
+            }
+        }
+    }
+}
+
+component Step inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 24px;
+    border-radius: 6px;
+    background: area.has-hover ? ExoLook.pointed : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    Say {
+        text: root.text;
+        horizontal-alignment: center;
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A whole number, typed or changed in steps.
+export component SpinBox inherits Rectangle {
+    in-out property <int> value;
+    in property <int> minimum;
+    in property <int> maximum: 100;
+    in property <int> step-size: 1;
+    in property <bool> enabled: true;
+    function set(to: int) {
+        root.value = clamp(to, root.minimum, root.maximum);
+        field.text = root.value;
+    }
+
+    width: 124px;
+    min-height: ExoLook.high;
+    max-height: ExoLook.high;
+    border-radius: 6px;
+    background: ExoLook.well;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: spinbox;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step-size;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => {
+        root.set(root.value + root.step-size);
+    }
+    accessible-action-decrement => {
+        root.set(root.value - root.step-size);
+    }
+    init => {
+        field.text = root.value;
+    }
+    changed value => {
+        if (!field.has-focus) {
+            field.text = root.value;
+        }
+    }
+    HorizontalLayout {
+        Step {
+            text: "−";
+            enabled: root.enabled && root.value > root.minimum;
+            clicked => {
+                root.set(root.value - root.step-size);
+            }
+        }
+        keys := FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            capture-key-pressed(event) => {
+                if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                    root.set(root.value + (event.text == Key.UpArrow ? root.step-size : -root.step-size));
+                    return accept;
+                }
+                reject
+            }
+            field := LineEdit {
+                width: 76px;
+                height: 100%;
+                accessible-role: none;
+                enabled: root.enabled;
+                background: transparent;
+                input-type: number;
+                horizontal-alignment: center;
+                // (What is outside of the limits is only on the way to something else.)
+                edited(text) => {
+                    if (text.is-float() && text.to-float() >= root.minimum && text.to-float() <= root.maximum) {
+                        root.value = round(text.to-float());
+                    }
+                }
+                accepted(text) => {
+                    root.set(text.is-float() ? round(text.to-float()) : root.value);
+                }
+                left => {
+                    root.set(self.text.is-float() ? round(self.text.to-float()) : root.value);
+                }
+            }
+        }
+        Step {
+            text: "+";
+            enabled: root.enabled && root.value < root.maximum;
+            clicked => {
+                root.set(root.value + root.step-size);
+            }
+        }
+    }
+}
+
+export component Line inherits Rectangle {
+    height: 1px;
+    background: ExoLook.line;
+}
+
+// The name of a part of a page; at its right something that belongs to all of it.
+export component Head inherits HorizontalLayout {
+    in property <string> name;
+    in property <bool> first;
+    padding-top: root.first ? 0px : 24px;
+    padding-bottom: 4px;
+    spacing: 10px;
+    Say {
+        text: root.name;
+        font-size: ExoLook.size * 1.1;
+        font-weight: 700;
+        horizontal-stretch: 1;
+        wrap: word-wrap;
+    }
+
+    @children
+}
+
+// Only an icon to press: takes something away, if it has no other one.
+export component Cross inherits Rectangle {
+    in property <string> name;
+    in property <bool> enabled: true;
+    in property <image> icon: @image-url("icons/act-cross.svg");
+    in property <color> ink: ExoLook.text;
+    callback clicked();
+    width: ExoLook.high;
+    height: ExoLook.high;
+    border-radius: 6px;
+    border-width: press.focused ? 2px : 0px;
+    border-color: ExoLook.accent;
+    background: press.has-hover ? ExoLook.well : transparent;
+    opacity: root.enabled ? 1 : 0.35;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        press.clicked();
+    }
+    Image {
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        colorize: root.ink;
+    }
+
+    press := Press {
+        enabled: root.enabled;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// One thing to set.
+export component Setting inherits VerticalLayout {
+    in property <string> name;
+    in property <string> what;
+    in property <bool> bad;
+    // Why the value cannot be used.
+    in property <string> wrong;
+    // It is not as usual: an arrow beside the name leads back.
+    in property <bool> other;
+    callback usual();
+    // Without the line below.
+    in property <bool> plain;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 22px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 140px;
+            alignment: center;
+            spacing: 2px;
+            if root.name != "" && !root.other: Say {
+                text: root.name;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            if root.name != "" && root.other: HorizontalLayout {
+                alignment: start;
+                spacing: 2px;
+                Say {
+                    text: root.name;
+                    font-weight: 600;
+                }
+                Cross {
+                    height: ExoLook.size * 1.4;
+                    name: Exo.words.usual;
+                    icon: @image-url("icons/act-usual.svg");
+                    ink: ExoLook.ink;
+                    clicked => {
+                        root.usual();
+                    }
+                }
+            }
+            if root.what != "": Note {
+                text: root.what;
+                bad: root.bad;
+            }
+            if root.wrong != "": Note {
+                text: root.wrong;
+                bad: true;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                @children
+            }
+        }
+    }
+
+    if !root.plain: Line { }
+}
+
+// One thing that is on or off; a click anywhere on it turns it.
+export component Switch inherits Rectangle {
+    in property <string> name;
+    in property <string> what;
+    in-out property <bool> checked <=> toggle.checked;
+    in property <bool> enabled <=> toggle.enabled;
+    callback toggled <=> toggle.toggled;
+    in property <bool> other;
+    callback usual();
+    vertical-stretch: 0;
+    TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+
+    Setting {
+        name: root.name;
+        what: root.what;
+        other: root.other;
+        usual => {
+            root.usual();
+        }
+        toggle := Toggle {
+            name: root.name;
+        }
+    }
+}
+
+// A folder or a file: typed, or chosen in the system's dialog.
+export component BrowseField inherits HorizontalLayout {
+    in-out property <string> text <=> field.text;
+    in property <string> placeholder-text <=> field.placeholder-text;
+    in property <length> field-width: 300px;
+    callback browse();
+    callback edited(string);
+    callback left();
+    spacing: 6px;
+    in property <bool> enabled: true;
+    // As wide as there is room, instead of `field-width`.
+    in property <bool> full;
+    field := LineEdit {
+        min-width: root.full ? 100px : root.field-width;
+        max-width: root.full ? 100000px : root.field-width;
+        horizontal-stretch: root.full ? 1 : 0;
+        enabled: root.enabled;
+        left => {
+            root.left();
+        }
+        edited(text) => {
+            root.edited(text);
+        }
+    }
+
+    Button {
+        text: "…";
+        enabled: root.enabled;
+        accessible-label: Exo.words.browse;
+        clicked => {
+            root.browse();
+        }
+    }
+}
+
+// A folder that is only shown, with what can be done there.
+export component PlaceLine inherits VerticalLayout {
+    in property <string> name;
+    in property <string> what;
+    in property <string> place;
+    padding-top: 8px;
+    spacing: 6px;
+    if root.name != "": Say {
+        text: root.name;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    if root.what != "": Note {
+        text: root.what;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        padding-bottom: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            read-only: true;
+            text: root.place;
+        }
+
+        @children
+    }
+
+    Line { }
+}
+
+// A text of several lines.
+export component LongText inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <bool> enabled: true;
+    in property <int> rows: 7;
+    callback edited(string);
+    callback left();
+    forward-focus: input;
+    height: root.rows * ExoLook.size * 1.35 + 18px;
+    border-radius: 6px;
+    border-width: input.has-focus ? 1px : 0px;
+    border-color: ExoLook.accent;
+    background: ExoLook.well;
+    opacity: root.enabled ? 1 : 0.5;
+    clip: true;
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => {
+            input.focus();
+        }
+    }
+
+    scroll := Scroll {
+        x: 9px;
+        y: 8px;
+        width: parent.width - 12px;
+        height: parent.height - 16px;
+        long: input.preferred-height + 2px;
+        input := TextInput {
+            property <bool> focused: self.has-focus;
+            x: 0px;
+            y: 0px;
+            width: scroll.width - 13px;
+            height: max(scroll.height, self.preferred-height);
+            single-line: false;
+            wrap: word-wrap;
+            enabled: root.enabled;
+            color: ExoLook.text;
+            font-size: ExoLook.size;
+            selection-background-color: ExoLook.accent;
+            selection-foreground-color: ExoLook.on-accent;
+            accessible-role: text-input;
+            accessible-label: root.placeholder-text;
+            cursor-position-changed(place) => {
+                if (place.y + scroll.offset < 0px) {
+                    scroll.offset = -place.y;
+                } else if (place.y + ExoLook.size * 1.5 + scroll.offset > scroll.height) {
+                    scroll.offset = scroll.height - place.y - ExoLook.size * 1.5;
+                }
+            }
+            changed focused => {
+                if (!self.focused) {
+                    root.left();
+                }
+            }
+            edited => {
+                root.edited(self.text);
+            }
+        }
+    }
+    if input.text == "": Note {
+        x: 9px;
+        y: 9px;
+        width: parent.width - 20px;
+        text: root.placeholder-text;
+    }
+}
+
+// A word in a coloured frame.
+export component Badge inherits Rectangle {
+    in property <string> text;
+    // 0 quiet, 1 good, 2 bad
+    in property <int> tone;
+    property <color> ink: root.tone == 1 ? ExoLook.good : root.tone == 2 ? ExoLook.bad : ExoLook.quiet;
+    border-radius: 5px;
+    background: root.ink.with-alpha(0.13);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        Note {
+            text: root.text;
+            color: root.ink;
+            wrap: no-wrap;
+        }
+    }
+}
+
+// What is needed seldom, behind three dots.
+export component More inherits Rectangle {
+    in property <[string]> names;
+    callback choose(int);
+    width: ExoLook.high;
+    height: ExoLook.high;
+    border-radius: 6px;
+    border-width: press.focused ? 2px : 0px;
+    border-color: ExoLook.accent;
+    background: press.has-hover ? ExoLook.well : transparent;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-action-default => {
+        press.clicked();
+    }
+    Image {
+        width: 17px;
+        height: 17px;
+        source: @image-url("icons/act-more.svg");
+        colorize: ExoLook.quiet;
+    }
+
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        measure := VerticalLayout {
+            width: self.preferred-width;
+            for entry in root.names: Say {
+                text: entry;
+            }
+        }
+    }
+
+    press := Press {
+        clicked => {
+            list.show();
+        }
+    }
+
+    list := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 3px;
+        width: max(150px, measure.preferred-width + 40px);
+        height: root.names.length * ExoLook.size * 2.15 + 10px;
+        Rectangle {
+            background: ExoLook.window;
+            border-width: 1px;
+            border-color: ExoLook.line;
+            border-radius: 9px;
+            VerticalLayout {
+                padding: 5px;
+                for entry[index] in root.names: Rectangle {
+                    border-radius: 5px;
+                    background: one.has-hover ? ExoLook.well : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Say {
+                            text: entry;
+                            overflow: elide;
+                        }
+                    }
+
+                    one := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            list.close();
+                            root.choose(index);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// How much of something is done, 0 to 100.
+export component Progress inherits Rectangle {
+    in property <float> percent;
+    height: 5px;
+    border-radius: 2.5px;
+    background: ExoLook.raised;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-value: round(root.percent);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    Rectangle {
+        x: 0px;
+        width: parent.width * clamp(root.percent, 0, 100) / 100;
+        border-radius: 2.5px;
+        background: ExoLook.accent;
+        animate width {
+            duration: 200ms;
+        }
+    }
+}
+
+// Keys as they are pressed: after a click on the button the next combination counts, Esc leaves it as it was.
+export component KeysField inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> enabled: true;
+    // True: it was a combination. An empty text: the key was taken away.
+    callback caught(string, bool, bool, bool, bool) -> bool;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        Say {
+            text: catcher.catching ? Exo.words.press : root.text == "" ? Exo.words.no-key : root.text;
+            color: catcher.catching || root.text == "" ? ExoLook.quiet : ExoLook.text;
+            font-weight: 600;
+        }
+    }
+    catcher := FocusScope {
+        property <bool> catching;
+        // Only by the button, not with Tab.
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        changed has-focus => {
+            if (!self.has-focus) {
+                self.catching = false;
+            }
+        }
+        key-pressed(event) => {
+            if (!self.catching) {
+                return reject;
+            }
+            if (event.text == Key.Escape || root.caught(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta)) {
+                self.catching = false;
+            }
+            accept
+        }
+        HorizontalLayout {
+            Button {
+                text: Exo.words.change;
+                enabled: root.enabled;
+                clicked => {
+                    catcher.catching = true;
+                    catcher.focus();
+                }
+            }
+        }
+    }
+    Cross {
+        name: Exo.words.take-away;
+        enabled: root.enabled && root.text != "";
+        clicked => {
+            root.caught("", false, false, false, false);
+        }
+    }
+}

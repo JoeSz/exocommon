@@ -1,0 +1,332 @@
+// What the page about the looks shows: the skins as small pictures, and the colours of the chosen one, each of which can be changed.
+
+import { Exo, ExoColour, ExoLook, ExoSkin } from "look.slint";
+import { Button, LineEdit, Line, Note, Press, Say } from "controls.slint";
+
+export component SkinGrid inherits Rectangle {
+    in property <[ExoSkin]> skins;
+    in property <int> chosen;
+    callback choose(int);
+    property <bool> drawn: Exo.card-width > 0px;
+    // (With a small rim between the picture and its frame.)
+    property <length> card: Exo.card-width + 8px;
+    property <int> columns: max(2, floor((self.width + 10px) / (root.drawn ? root.card + 10px : 122px)));
+    property <length> each: root.drawn ? root.card : (self.width - (self.columns - 1) * 10px) / self.columns;
+    property <length> high: root.drawn ? Exo.card-height + 8px : 56px;
+    property <length> step: root.high + 8px + ExoLook.size * 1.7;
+    height: ceil(root.skins.length / self.columns) * self.step + 8px;
+    for skin[at] in root.skins: Rectangle {
+        x: mod(at, root.columns) * (root.each + 10px);
+        y: 6px + floor(at / root.columns) * root.step;
+        width: root.each;
+        height: root.step - 8px;
+        accessible-role: radio-button;
+        accessible-label: skin.name;
+        accessible-checked: at == root.chosen;
+        accessible-action-default => {
+            root.choose(at);
+        }
+        if root.drawn: Rectangle {
+            height: Exo.card-around ? parent.height - 2px : root.high;
+            y: 0px;
+            border-radius: 8px;
+            border-width: at == root.chosen || area.focused ? 2px : area.has-hover ? 1px : 0px;
+            border-color: ExoLook.accent;
+            Rectangle {
+                x: 4px;
+                y: 4px;
+                width: Exo.card-width;
+                height: Exo.card-height;
+                border-radius: 5px;
+                clip: true;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: skin.picture;
+                }
+            }
+        }
+        // A small picture of the window in these colours.
+        if !root.drawn: Rectangle {
+            y: 0px;
+            height: 56px;
+            border-radius: 7px;
+            border-width: at == root.chosen || area.focused ? 2px : 1px;
+            border-color: at == root.chosen || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
+            background: skin.window;
+            clip: true;
+            Rectangle {
+                x: 2px;
+                y: 2px;
+                width: 30%;
+                height: parent.height - 4px;
+                background: skin.field;
+            }
+            Rectangle {
+                x: 8px;
+                y: 10px;
+                width: parent.width * 0.3 - 10px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: skin.accent;
+            }
+            Rectangle {
+                x: 8px;
+                y: 18px;
+                width: parent.width * 0.3 - 10px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: skin.text;
+                opacity: 0.45;
+            }
+            Rectangle {
+                x: parent.width * 0.38;
+                y: 11px;
+                width: 38%;
+                height: 3px;
+                border-radius: 1.5px;
+                background: skin.text;
+                opacity: 0.8;
+            }
+            Rectangle {
+                x: parent.width * 0.38;
+                y: 19px;
+                width: 50%;
+                height: 3px;
+                border-radius: 1.5px;
+                background: skin.text;
+                opacity: 0.4;
+            }
+            Rectangle {
+                x: parent.width * 0.38;
+                y: parent.height - 17px;
+                width: 26px;
+                height: 9px;
+                border-radius: 3px;
+                background: skin.button;
+            }
+            Rectangle {
+                x: parent.width - 28px;
+                y: parent.height - 16px;
+                width: 19px;
+                height: 8px;
+                border-radius: 3px;
+                background: skin.accent;
+            }
+        }
+        Note {
+            y: root.high + 3px;
+            width: 100%;
+            text: skin.name;
+            color: at == root.chosen ? ExoLook.text : ExoLook.quiet;
+            horizontal-alignment: center;
+            wrap: no-wrap;
+            overflow: elide;
+        }
+
+        area := Press {
+            clicked => {
+                root.choose(at);
+            }
+            moved(step) => {
+                root.choose(max(0, min(root.skins.length - 1, root.chosen + step)));
+            }
+        }
+    }
+}
+
+// Bright and dark, pale and strong; below it the hue.
+export component Picker inherits Rectangle {
+    in property <color> given;
+    // `done`: the mouse was let go.
+    callback pick(color, bool);
+    property <float> hue;
+    property <float> strong;
+    property <float> bright;
+    width: 250px;
+    height: 176px;
+    function begin() {
+        // (Grey has no hue: the one that was there stays.)
+        if (root.given.to-hsv().saturation > 0.01) {
+            root.hue = root.given.to-hsv().hue;
+        }
+        root.strong = root.given.to-hsv().saturation;
+        root.bright = root.given.to-hsv().value;
+    }
+    function tell(done: bool) {
+        root.pick(hsv(root.hue, root.strong, root.bright), done);
+    }
+    init => {
+        root.begin();
+    }
+    changed given => {
+        if (!square.pressed && !bar.pressed) {
+            root.begin();
+        }
+    }
+    Rectangle {
+        y: 0px;
+        width: 100%;
+        height: 148px;
+        border-radius: 7px;
+        clip: true;
+        background: @linear-gradient(90deg, #ffffff 0%, hsv(root.hue, 1, 1) 100%);
+        Rectangle {
+            background: @linear-gradient(0deg, #000000 0%, #00000000 100%);
+        }
+        Rectangle {
+            x: root.strong * parent.width - 7px;
+            y: (1 - root.bright) * parent.height - 7px;
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            border-width: 2px;
+            border-color: root.bright > 0.6 && root.strong < 0.5 ? #000000 : #ffffff;
+        }
+
+        square := TouchArea {
+            mouse-cursor: crosshair;
+            function at(done: bool) {
+                root.strong = clamp(self.mouse-x / self.width, 0, 1);
+                root.bright = 1 - clamp(self.mouse-y / self.height, 0, 1);
+                root.tell(done);
+            }
+            moved => {
+                self.at(false);
+            }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    self.at(false);
+                } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                    self.at(true);
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: 158px;
+        width: 100%;
+        height: 16px;
+        border-radius: 8px;
+        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%);
+        Rectangle {
+            x: clamp(root.hue / 360 * parent.width - 8px, 0px, parent.width - 16px);
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            border-width: 2px;
+            border-color: #ffffff;
+            background: hsv(root.hue, 1, 1);
+        }
+
+        bar := TouchArea {
+            mouse-cursor: pointer;
+            function at(done: bool) {
+                root.hue = clamp(self.mouse-x / self.width, 0, 0.999) * 360;
+                root.tell(done);
+            }
+            moved => {
+                self.at(false);
+            }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    self.at(false);
+                } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                    self.at(true);
+                }
+            }
+        }
+    }
+}
+
+export component Colours inherits VerticalLayout {
+    in property <[ExoColour]> colours;
+    // Which one is open; -1: none.
+    property <int> open: -1;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        for colour[at] in root.colours: Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            height: 38px + ExoLook.size * 1.5;
+            accessible-role: button;
+            accessible-label: colour.name;
+            accessible-action-default => {
+                root.open = root.open == at ? -1 : at;
+            }
+            Rectangle {
+                y: 0px;
+                height: 34px;
+                border-radius: 7px;
+                background: colour.value;
+                border-width: root.open == at ? 2px : 1px;
+                border-color: root.open == at || area.has-hover ? ExoLook.accent : ExoLook.raised;
+            }
+            Note {
+                y: 37px;
+                width: 100%;
+                text: colour.name + (colour.own ? " •" : "");
+                color: root.open == at || colour.own ? ExoLook.text : ExoLook.quiet;
+                horizontal-alignment: center;
+                wrap: no-wrap;
+                overflow: elide;
+            }
+
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.open = root.open == at ? -1 : at;
+                }
+            }
+        }
+    }
+    if root.open >= 0 && root.open < root.colours.length: HorizontalLayout {
+        padding-bottom: 14px;
+        spacing: 22px;
+        alignment: start;
+        Picker {
+            given: root.colours[root.open].value;
+            pick(colour, done) => {
+                Exo.coloured(root.open, colour, done);
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            spacing: 9px;
+            Say {
+                text: root.colours[root.open].name;
+                font-weight: 600;
+            }
+            code := LineEdit {
+                property <string> given: root.colours[root.open].text;
+                width: 130px;
+                placeholder-text: "#6aa6ff";
+                init => {
+                    self.text = self.given;
+                }
+                changed given => {
+                    self.text = self.given;
+                }
+                accepted(text) => {
+                    Exo.colour-typed(root.open, text);
+                }
+                left => {
+                    if (self.text != self.given) {
+                        Exo.colour-typed(root.open, self.text);
+                    }
+                }
+            }
+            if root.colours[root.open].own: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: Exo.words.back;
+                    clicked => {
+                        Exo.colour-back(root.open);
+                    }
+                }
+            }
+        }
+    }
+}

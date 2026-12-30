@@ -1,0 +1,155 @@
+# A közös beállítás-ablak használata
+
+Nyelvek: magyar · [English](use.en.md)
+
+A program csak felsorolja a beállításait. Minden mást a csomag ad: az ablak keretét, a bal oldali listát a keresővel, a kezelőket, a Megjelenés oldalt, a skineket, a kézzel átírható
+színeket, és a saját szövegeit három nyelven. Egérrel, Tabbal, nyilakkal és szóközzel is kezelhető, és minden Slint-stílusban egyformán néz ki (Qt, Fluent).
+
+## 1. Bekötés
+
+```toml
+[dependencies]
+exocommon = { path = "../exocommon" }
+
+[build-dependencies]
+exocommon-build = { path = "../exocommon/build-help" }
+```
+
+`build.rs`: egy sor a meglévő beállítások mellé.
+
+```rust
+.with_library_paths(exocommon_build::library())
+```
+
+A program `.slint` fájlja. Az `export { Exo }` ott álljon, ahol a főfájl a többit is exportálja.
+
+```slint
+import { SettingsFrame, Exo } from "@exo/settings.slint";
+export { Exo }
+
+export component SettingsWindow inherits Window {
+    SettingsFrame {
+        // Csak ami különleges: a program maga rajzolja, a lap sorai alatt vagy között.
+        if Exo.own == "toolbar": ToolbarPage { }
+    }
+}
+```
+
+A Rust-kódban, közvetlenül az `include_modules!` után:
+
+```rust
+slint::include_modules!();
+exocommon::settings_window!(SettingsWindow);
+```
+
+## 2. A beállítások felsorolása
+
+```rust
+fn list(all: &mut Settings, own: &Own) {
+    all.common("general")
+        .head(tr("Program"))
+        .switch("tray", tr("Icon in the tray"), tr("Beside the clock."), own.tray)
+        .list("start", tr("At the start"), "", &[tr("Empty window"), tr("The last folder")], own.start)
+        .pair("preview", tr("Size of the preview"), "", 16..=4096, own.preview).unit("px");
+    all.common("plugins").group();
+    all.page("ocr", tr("Text in pictures"), "words").below();   // a Pluginok alatt, a fa vonalaival
+}
+```
+
+A szövegeket a program már lefordítva adja át. Az első szó mindig a **kulcs**: ezzel jön vissza a változás, ezért érdemes a beállításfájlban használt nevet venni.
+
+Egy lapon több saját dolog is lehet, sorokkal köztük: `.own("ai").within(1).switch(…)`, a `.slint` fájlban pedig
+`if Exo.own == "ai": VerticalLayout { OllamaPart { } Lines { part: 1; } PlacesPart { } }`. Saját rész a skinek fölött: `all.appearance(…).before("skins").own("layouts")`.
+
+Ami több programban is megvan, az `all.common(kulcs)`: a neve és az ikonja mindenhol ugyanaz. Hogy milyen lapok vannak és milyen sorrendben, azt minden program maga dönti el; a szokásos sorrend: `general`, `appearance` (lásd 4.), `view`, `favourites`, `programs`, `system`, utána a program saját lapjai, aztán a `plugins` az aloldalaival, végül a `status`.
+
+| Sor | Mire való |
+|---|---|
+| `switch` | be vagy ki |
+| `list`, `pills` | egy a sok közül: lenyíló lista, vagy néhány rövid szó egymás mellett |
+| `pictures` | egy a néhány színes kép közül: a program ikonja |
+| `number`, `pair` | egy szám, vagy kettő egy sorban (szélesség × magasság) |
+| `text`, `long_text` | egysoros, többsoros szöveg |
+| `folder` | mappa vagy fájl, tallózó gombbal |
+| `folders` | több mappa, mindegyik kivehető, és hozzáadható még egy |
+| `keys` | billentyűkombináció („Ctrl+Print”), a „Módosítás” után kell lenyomni; a nevek az `exocommon::keys`-ben |
+| `button` | csak gomb, vagy több a `.buttons()` útján |
+| `picture` | csak nézni való kép, például QR-kód |
+| `item` | ikon, név, magyarázat, ha kell, kapcsolóval, gombokkal és hárompontos menüvel: plugin, modell, szerver |
+| `ways` | egy a sok közül, egymás alatt, mindegyik magyarázattal |
+| `slider` | szám, húzással |
+| `color` | egy szín, színválasztóval |
+| `order` | húzással rendezhető sorok ikonnal és kapcsolóval: eszköztár. `.separators()`: vonalak közöttük; `Entry { own: true, .. }`: kivehető |
+| `table` | sorok, minden oszlopban egy szöveggel |
+| `banner` | amit látni kell, ha kell, gombbal: 0 tájékoztat, 1 jó, 2 baj, 3 figyelmeztet |
+| `fold` … `fold_end` | sorok, amelyek csak kattintásra látszanak |
+| `go` | másik lapra visz |
+| `head`, `note` | cím (ha kell, `.buttons()` gombokkal), magyarázat |
+
+Az utolsó sorhoz még hozzátehető: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (a mező a név alatt, teljes szélességben), `.read_only()` (csak másolható), `.progress(40)` (folyamatjelző), `.usual(15)` (ha át van írva, nyíl visz vissza), `.secret()` (jelszó, csak kattintásra látszik), `.api_key()` (ugyanaz, de az utolsó négy betűje látszik), `.stored("4f2a")` (a kulcstárban van: az ablak csak ezt a négy betűt kapja meg, a kulcsot soha), `.wrong("…")` (miért nem használható), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (az OK előtt is érvényes).
+Ha egy `list` értéke `Value::NOT_CHOSEN`, a `.hint()` szövege látszik benne. Ami később érkezik (a gép programjai), az a `line_mut("kulcs")` útján kerül be: `names`, `buttons`, `menu`; a `folder` sornak is lehet `.menu()`-je.
+Ugyanaz a kulcs két lapon is szerepelhet: mindkettő ugyanazt mutatja. A keresőnek mindegy az ékezet és a kis- vagy nagybetű.
+A lapokhoz: `.group()` (vonal fölötte a listában), `.below()` (behúzva az előző alá), `.own("név")` (itt áll a program saját része, az utána írt sorok alá kerülnek; laponként egy), `.also(&[…])` (a kereső ezt is megtalálja a saját részben).
+
+Amelyik rész maga görget (hosszú lista, húzható sorok), a maradék helyet kapja meg: `frame := SettingsFrame { if Exo.own == "keys": KeysPage { height: frame.rest; } }`.
+
+Az ikonok nevei a [src/icons.rs](../src/icons.rs) fájlban vannak; saját ikonhoz a teljes SVG szövege adható meg.
+
+## 3. Az ablak, és ami történik
+
+```rust
+let settings = ExoSettings::new(&window, all, move |settings, event| match event {
+    Event::Changed { key, value } => own.change(&key, &value),       // azonnal érvényes
+    Event::Kept(changed) => own.keep(&changed),                      // az OK után, minden változás egyszerre
+    Event::Browse { key } => ask_for_a_folder(&key),                 // utána: settings.enter(&key, path), a `folders` sornál settings.add(&key, path)
+    Event::Pressed { key, button } => …,
+    _ => (),
+});
+settings.open("plugins");                                            // megnyitás egy adott lapon
+settings.edit(|all| all.show("server", false));                      // egy sor eltüntetése, tiltása, átírása
+settings.edit(|all| all.wrong("server", "…"));                        // kiírja, mi a baj vele; üresen: semmi
+settings.edit(|all| all.set("tray", true));                           // máshol, például menüben változott: az ablaknak is meg kell mondani
+settings.edit(|all| all.again(|all| list(all, &own)));               // másik nyelv: minden sor újra
+```
+
+**Két mód van**, a program választ:
+
+| | |
+|---|---|
+| `Settings::new("hu")` | minden azonnal érvényes, nincs OK gomb |
+| `Settings::with_ok("hu")` | Mégse és OK; a kinézet azonnal látszik, a Mégse azt is visszaállítja |
+
+Amíg valami hibás, az OK nem zár be, hanem ahhoz a sorhoz visz. Ha már az OK előtt ellenőriznéd, a sorhoz `.checked()` kell: minden változás `Event::Draft` eseményként megérkezik.
+
+## 4. Skinek és színek
+
+```rust
+// Egy vagy több kinézet skin nélkül; az első szó az, ami a fájlban a „skin” helyén áll. None: skin nélkül a rendszer színei
+let mut looks = Looks::new(&skin_folders, vec![Plain::new("", "Papirus", Some(own_colors)), Plain::new("*system", tr("System"), None)]);
+(looks.scheme, looks.skin, looks.own) = (own.scheme, own.skin.clone(), own.own_colors.clone());
+looks.folder = Some(own_skins);                                      // „További skinek” a gombjaival; nélküle nincs ilyen sor
+looks.canvas = Some(tr("Around the video"));                         // a hetedik szín, csak ha a programnak van ilyen
+
+all.appearance(looks.scheme, &["English", "Deutsch", "Magyar"], language, looks.place())
+    .before("skins").switch("clear", tr("Slightly transparent menus"), "", own.clear);   // a program saját sorai, a skinek fölött
+settings.edit(|all| looks.fill(all, "hu", system_is_dark));
+settings.dress(&looks.colors(system_is_dark));
+```
+
+Minden eseménynél: `looks.hear(&event, asks, system_is_dark)`. Ha a válasz `Seen`, a program fesse újra magát; ha `Keep`, mentse is el. A fájlban a színek helye marad a megszokott:
+`[own-colors."paper".dark]`.
+
+A skinek kártyája egy kis kép a skin színeiben. A program a sajátját is megadhatja: a `looks.picture = Some((CardSize { width: 120, height: 72, around: false }, |sample| …))` minden skinhez egy SVG-t ad
+(`sample.colors`, `sample.dark`, `sample.icon(&["folder"], SAJÁT_SVG, x, y, méret)`); a keret, a név, az egér és a billentyűk az ablak dolga maradnak. `around`: a keret a nevet is körbeveszi.
+
+Ha skin nélkül nincs saját szín (fent a `None`), az ablak a rendszer színeit veszi át: a világos vagy sötét választást ilyenkor a programnak kell átadnia a rendszer felé (Qt-paletta, `Palette.color-scheme`).
+
+Az oldal magától kiírja, melyik skin nem használható és miért, és azt is, ha egy skin csak világos vagy csak sötét. A program dolga csak a `Pressed`, `"skins-folder"`, 0. gomb: a mappa megnyitása.
+
+## Kipróbálás
+
+```bash
+cargo run --release -p exocommon-sample -- --lang hu --skins ../ExoImageViewer/skins
+cargo run --release -p exocommon-sample -- --ok --light
+cargo run --release -p exocommon-sample --no-default-features --features qt
+```

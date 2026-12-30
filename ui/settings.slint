@@ -1,0 +1,941 @@
+// The settings window of all Exo programs: at the left the pages, at the right one line for each thing. A program lists what it has (src/settings.rs) and
+// draws only what is special about it, as a part of its own below the lines of a page:
+//
+//     import { SettingsFrame, Exo } from "@exo/settings.slint";
+//     export { Exo }
+//     export component SettingsWindow inherits Window {
+//         SettingsFrame { if Exo.own == "toolbar": ToolbarPage { } }
+//     }
+
+import { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords } from "look.slint";
+import { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, SpinBox, Switch, Toggle } from "controls.slint";
+import { Colours, SkinGrid } from "appearance.slint";
+import { Banner, ColorField, ColorPicker, Order, Slider, Table, Ways } from "lists.slint";
+
+export { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords }
+export { Banner, Slider, Ways }
+export { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, SpinBox, Switch, Toggle }
+
+component Buttons inherits HorizontalLayout {
+    in property <ExoLine> line;
+    spacing: 8px;
+    alignment: end;
+    for name[at] in root.line.buttons: Button {
+        text: name;
+        enabled: root.line.enabled;
+        clicked => {
+            Exo.pressed(root.line.id, at);
+        }
+    }
+    if root.line.menu.length > 0: More {
+        names: root.line.menu;
+        choose(at) => {
+            Exo.menu-chosen(root.line.id, at);
+        }
+    }
+}
+
+// (A control forgets what it is bound to as soon as the user has changed it. So it takes over the value once at the beginning, and then whenever the
+// program has set it: `turn` counts that.)
+component One inherits VerticalLayout {
+    in property <ExoLine> line;
+    property <bool> sets: (root.line.kind >= 2 && root.line.kind <= 9 && !root.line.full) || root.line.kind == 14 || root.line.kind == 18 || root.line.kind == 22;
+    // Of a colour: its picker. Of a password: its text.
+    property <bool> open;
+    padding-left: root.line.inside ? 24px : 0px;
+    if root.line.kind == 0: Head {
+        name: root.line.name;
+        first: root.line.first;
+        if root.line.buttons.length > 0: Buttons {
+            line: root.line;
+        }
+    }
+    if root.line.kind == 1: Hint {
+        text: root.line.what;
+        bad: root.line.bad;
+    }
+    if root.line.kind == 2: Rectangle {
+        property <int> turn: root.line.turn;
+        changed turn => {
+            switch.checked = root.line.on;
+        }
+        init => {
+            switch.checked = root.line.on;
+        }
+        VerticalLayout {
+            switch := Switch {
+                name: root.line.name;
+                what: root.line.what;
+                enabled: root.line.enabled;
+                other: root.line.other;
+                usual => {
+                    Exo.usual-again(root.line.id);
+                }
+                toggled => {
+                    Exo.turned(root.line.id, self.checked);
+                }
+            }
+        }
+    }
+    if root.sets && root.line.kind != 2: Setting {
+        name: root.line.name;
+        what: root.line.what;
+        bad: root.line.bad;
+        plain: root.line.percent >= 0 || (root.open && root.line.kind == 22);
+        wrong: root.line.wrong;
+        other: root.line.other;
+        usual => {
+            Exo.usual-again(root.line.id);
+        }
+        if root.line.kind == 18: Slider {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.value = root.line.at;
+            }
+            init => {
+                self.value = root.line.at;
+            }
+            width: root.line.wide * 1px;
+            minimum: root.line.least;
+            maximum: root.line.most;
+            step-size: root.line.step;
+            enabled: root.line.enabled;
+            moved(value) => {
+                Exo.counted(root.line.id, 0, value);
+            }
+        }
+        if root.line.kind == 18: Say {
+            width: max(44px, self.preferred-width);
+            text: root.line.at + (root.line.unit == "" ? "" : " " + root.line.unit);
+            horizontal-alignment: right;
+        }
+        if root.line.kind == 22: ColorField {
+            line: root.line;
+            open <=> root.open;
+        }
+        if root.line.kind == 14: KeysField {
+            text: root.line.text;
+            enabled: root.line.enabled;
+            caught(text, control, alt, shift, meta) => {
+                Exo.caught(root.line.id, text, control, alt, shift, meta)
+            }
+        }
+        if root.line.kind == 3: ChoiceBox {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.current-index = root.line.at;
+            }
+            init => {
+                self.current-index = root.line.at;
+            }
+            model: root.line.names;
+            placeholder-text: root.line.hint;
+            enabled: root.line.enabled;
+            selected => {
+                Exo.chosen(root.line.id, self.current-index);
+            }
+        }
+        if root.line.kind == 4: Pills {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.current-index = root.line.at;
+            }
+            init => {
+                self.current-index = root.line.at;
+            }
+            model: root.line.names;
+            icons: root.line.icons;
+            picture: root.line.picture * 1px;
+            enabled: root.line.enabled;
+            selected => {
+                Exo.chosen(root.line.id, self.current-index);
+            }
+        }
+        if root.line.kind == 5 || root.line.kind == 9: SpinBox {
+            property <int> turn: root.line.turn;
+            property <int> told: self.value;
+            changed turn => {
+                self.value = root.line.at;
+            }
+            init => {
+                self.value = root.line.at;
+            }
+            changed told => {
+                if (self.value != root.line.at) {
+                    Exo.counted(root.line.id, 0, self.value);
+                }
+            }
+            minimum: root.line.least;
+            maximum: root.line.most;
+            step-size: root.line.step;
+            enabled: root.line.enabled;
+        }
+        if root.line.kind == 9: Say {
+            text: "×";
+        }
+        if root.line.kind == 9: SpinBox {
+            property <int> turn: root.line.turn;
+            property <int> told: self.value;
+            changed turn => {
+                self.value = root.line.second;
+            }
+            init => {
+                self.value = root.line.second;
+            }
+            changed told => {
+                if (self.value != root.line.second) {
+                    Exo.counted(root.line.id, 1, self.value);
+                }
+            }
+            minimum: root.line.least;
+            maximum: root.line.most;
+            step-size: root.line.step;
+            enabled: root.line.enabled;
+        }
+        if root.line.unit != "" && root.line.kind != 18: Note {
+            text: root.line.unit;
+            wrap: no-wrap;
+        }
+        if root.line.kind == 6: LineEdit {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.text = root.line.text;
+            }
+            init => {
+                self.text = root.line.text;
+            }
+            width: root.line.wide * 1px;
+            placeholder-text: root.line.hint;
+            enabled: root.line.enabled;
+            read-only: root.line.read-only;
+            wrong: root.line.wrong != "";
+            input-type: root.line.secret && !root.open ? InputType.password : InputType.text;
+            veiled: root.line.veiled;
+            tail: root.line.tail;
+            edited(text) => {
+                Exo.written(root.line.id, text, false);
+            }
+            accepted(text) => {
+                Exo.written(root.line.id, text, true);
+            }
+            left => {
+                Exo.written(root.line.id, self.text, true);
+            }
+        }
+        // (Of one that only lies in the keyring there is nothing to show.)
+        if root.line.kind == 6 && root.line.secret && root.line.text != "": Cross {
+            name: Exo.words.reveal;
+            icon: @image-url("icons/act-eye.svg");
+            ink: root.open ? ExoLook.ink : ExoLook.quiet;
+            clicked => {
+                root.open = !root.open;
+            }
+        }
+        if root.line.kind == 7: BrowseField {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.text = root.line.text;
+            }
+            init => {
+                self.text = root.line.text;
+            }
+            field-width: root.line.wide * 1px;
+            placeholder-text: root.line.hint;
+            enabled: root.line.enabled;
+            edited(text) => {
+                Exo.written(root.line.id, text, false);
+            }
+            left => {
+                Exo.written(root.line.id, self.text, true);
+            }
+            browse => {
+                Exo.browse(root.line.id);
+            }
+        }
+        if root.line.buttons.length > 0 || root.line.menu.length > 0: Buttons {
+            line: root.line;
+        }
+    }
+    if root.open && root.line.kind == 22: ColorPicker {
+        line: root.line;
+    }
+    if root.line.kind == 17: VerticalLayout {
+        padding-top: 4px;
+        padding-bottom: 8px;
+        Banner {
+            text: root.line.what;
+            tone: root.line.tone;
+            if root.line.buttons.length > 0: Buttons {
+                line: root.line;
+            }
+        }
+    }
+    // More than one row: the name stands above it.
+    if root.line.kind == 19 || root.line.kind == 21 || root.line.kind == 24: VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 9px;
+        spacing: 6px;
+        if root.line.name != "": Say {
+            text: root.line.name;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.line.what != "": Note {
+            text: root.line.what;
+            bad: root.line.bad;
+        }
+        if root.line.wrong != "": Note {
+            text: root.line.wrong;
+            bad: true;
+        }
+        if root.line.kind == 19: Ways {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.current-index = root.line.at;
+            }
+            init => {
+                self.current-index = root.line.at;
+            }
+            names: root.line.names;
+            whats: root.line.whats;
+            enabled: root.line.enabled;
+            selected(at) => {
+                Exo.chosen(root.line.id, at);
+            }
+        }
+        if root.line.kind == 21: Order {
+            line: root.line;
+        }
+        if root.line.kind == 24: Table {
+            line: root.line;
+        }
+    }
+    // Opens the lines below it, or leads to another page.
+    if root.line.kind == 20 || root.line.kind == 23: Rectangle {
+        border-radius: 7px;
+        background: way.has-hover ? ExoLook.well : transparent;
+        border-width: way.focused ? 2px : 0px;
+        border-color: ExoLook.accent;
+        accessible-role: button;
+        accessible-label: root.line.name;
+        accessible-action-default => {
+            way.clicked();
+        }
+        HorizontalLayout {
+            padding-top: 9px;
+            padding-bottom: 9px;
+            padding-right: 6px;
+            spacing: 9px;
+            if root.line.kind == 20: VerticalLayout {
+                alignment: center;
+                Chevron {
+                    right: !root.line.on;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Say {
+                    text: root.line.name;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                if root.line.what != "": Note {
+                    text: root.line.what;
+                }
+            }
+            if root.line.kind == 23: VerticalLayout {
+                alignment: center;
+                Chevron {
+                    right: true;
+                }
+            }
+        }
+
+        way := Press {
+            enabled: root.line.enabled;
+            clicked => {
+                if (root.line.kind == 20) {
+                    Exo.unfold(root.line.id);
+                } else {
+                    Exo.pressed(root.line.id, 0);
+                }
+            }
+        }
+    }
+    // The field below the name, as wide as the page.
+    if root.line.full && (root.line.kind == 6 || root.line.kind == 7): VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 9px;
+        spacing: 6px;
+        if root.line.name != "": Say {
+            text: root.line.name;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.line.what != "": Note {
+            text: root.line.what;
+            bad: root.line.bad;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if root.line.kind == 6: LineEdit {
+                property <int> turn: root.line.turn;
+                changed turn => {
+                    self.text = root.line.text;
+                }
+                init => {
+                    self.text = root.line.text;
+                }
+                horizontal-stretch: 1;
+                placeholder-text: root.line.hint;
+                enabled: root.line.enabled;
+                read-only: root.line.read-only;
+                edited(text) => {
+                    Exo.written(root.line.id, text, false);
+                }
+                accepted(text) => {
+                    Exo.written(root.line.id, text, true);
+                }
+                left => {
+                    Exo.written(root.line.id, self.text, true);
+                }
+            }
+            if root.line.kind == 7: BrowseField {
+                property <int> turn: root.line.turn;
+                changed turn => {
+                    self.text = root.line.text;
+                }
+                init => {
+                    self.text = root.line.text;
+                }
+                horizontal-stretch: 1;
+                full: true;
+                placeholder-text: root.line.hint;
+                enabled: root.line.enabled;
+                edited(text) => {
+                    Exo.written(root.line.id, text, false);
+                }
+                left => {
+                    Exo.written(root.line.id, self.text, true);
+                }
+                browse => {
+                    Exo.browse(root.line.id);
+                }
+            }
+            if root.line.buttons.length > 0 || root.line.menu.length > 0: Buttons {
+                line: root.line;
+            }
+        }
+    }
+    if root.line.kind == 15: VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 9px;
+        spacing: 6px;
+        if root.line.name != "": Say {
+            text: root.line.name;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.line.what != "": Note {
+            text: root.line.what;
+            bad: root.line.bad;
+        }
+        for folder[at] in root.line.many: Rectangle {
+            border-radius: 6px;
+            background: ExoLook.well;
+            HorizontalLayout {
+                padding-left: 9px;
+                spacing: 8px;
+                Say {
+                    horizontal-stretch: 1;
+                    text: folder;
+                    overflow: elide;
+                }
+                Cross {
+                    name: Exo.words.remove;
+                    enabled: root.line.enabled;
+                    clicked => {
+                        Exo.taken-out(root.line.id, at);
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: Exo.words.add-folder;
+                enabled: root.line.enabled;
+                clicked => {
+                    Exo.browse(root.line.id);
+                }
+            }
+        }
+    }
+    if root.line.kind == 16: HorizontalLayout {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        alignment: start;
+        Image {
+            width: root.line.wide * 1px;
+            height: root.line.picture * 1px;
+            source: root.line.icon;
+        }
+    }
+    // Something with an icon, that can be on or off, and with which something can be done: a plugin, a model, a server.
+    if root.line.kind == 10: HorizontalLayout {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 13px;
+        if root.line.icon.width > 0: VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                border-radius: 7px;
+                background: ExoLook.well;
+                Image {
+                    width: 18px;
+                    height: 18px;
+                    source: root.line.icon;
+                    colorize: ExoLook.text;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 9px;
+                Say {
+                    text: root.line.name;
+                    font-weight: 600;
+                }
+                if root.line.badge != "": VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        text: root.line.badge;
+                        tone: root.line.tone;
+                    }
+                }
+            }
+            if root.line.what != "": Note {
+                text: root.line.what;
+                bad: root.line.bad;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                Buttons {
+                    line: root.line;
+                }
+                if root.line.has-switch: VerticalLayout {
+                    alignment: center;
+                    Toggle {
+                        property <int> turn: root.line.turn;
+                        changed turn => {
+                            self.checked = root.line.on;
+                        }
+                        init => {
+                            self.checked = root.line.on;
+                        }
+                        name: root.line.name;
+                        enabled: root.line.enabled;
+                        toggled => {
+                            Exo.turned(root.line.id, self.checked);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.line.kind == 11: VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        spacing: 7px;
+        if root.line.name != "": Say {
+            text: root.line.name;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.line.what != "": Note {
+            text: root.line.what;
+            bad: root.line.bad;
+        }
+        LongText {
+            property <int> turn: root.line.turn;
+            changed turn => {
+                self.text = root.line.text;
+            }
+            init => {
+                self.text = root.line.text;
+            }
+            rows: root.line.most;
+            placeholder-text: root.line.hint;
+            enabled: root.line.enabled;
+            edited(text) => {
+                Exo.written(root.line.id, text, false);
+            }
+            left => {
+                Exo.written(root.line.id, self.text, true);
+            }
+        }
+        if root.line.buttons.length > 0: HorizontalLayout {
+            alignment: start;
+            Buttons {
+                line: root.line;
+            }
+        }
+    }
+    if root.line.kind == 12: SkinGrid {
+        skins: Exo.skins;
+        chosen: root.line.at;
+        choose(at) => {
+            Exo.skin-chosen(at);
+        }
+    }
+    if root.line.kind == 13: Setting {
+        name: root.line.name;
+        what: root.line.what;
+        plain: true;
+        if root.line.on: Button {
+            text: Exo.words.all-back;
+            clicked => {
+                Exo.colour-back(-1);
+            }
+        }
+    }
+    if root.line.kind == 13: Colours {
+        colours: Exo.colours;
+    }
+    if root.line.percent >= 0: VerticalLayout {
+        padding-bottom: 10px;
+        Progress {
+            percent: root.line.percent;
+        }
+    }
+    if (root.line.kind >= 10 && root.line.kind != 14 && root.line.kind != 17 && root.line.kind != 18 && root.line.kind != 22) || (root.open && root.line.kind == 22) || root.line.percent >= 0 || (root.line.full && root.line.kind != 0): Line { }
+}
+
+// Some of the lines of the page, for a part that the program draws itself: with several things of its own, and lines between them.
+export component Lines inherits VerticalLayout {
+    in property <int> part;
+    alignment: start;
+    for line in Exo.more: VerticalLayout {
+        if line.part == root.part: One {
+            line: line;
+        }
+    }
+}
+
+component PageRow inherits Rectangle {
+    in property <ExoPage> page;
+    in property <bool> chosen;
+    // It is the chosen one now: the list has to show it.
+    callback came();
+    changed chosen => {
+        if (root.chosen) {
+            root.came();
+        }
+    }
+    height: (root.page.first ? 21px : 0px) + ExoLook.size * 2.25;
+    if root.page.first: Rectangle {
+        x: 11px;
+        y: 10px;
+        width: parent.width - 22px;
+        height: 1px;
+        background: ExoLook.line;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: ExoLook.size * 2.2;
+        border-radius: 7px;
+        background: root.chosen ? ExoLook.raised : area.has-hover || arrow.has-hover ? ExoLook.well : transparent;
+        accessible-role: list-item;
+        accessible-label: root.page.title;
+        accessible-item-selected: root.chosen;
+        accessible-action-default => {
+            Exo.page-chosen(root.page.id);
+        }
+        // The tree
+        if root.page.below: Rectangle {
+            x: 20px;
+            y: 0px;
+            width: 1px;
+            height: root.page.last ? parent.height / 2 : parent.height + 1px;
+            background: ExoLook.branch;
+        }
+        if root.page.below: Rectangle {
+            x: 20px;
+            y: parent.height / 2;
+            width: 11px;
+            height: 1px;
+            background: ExoLook.branch;
+        }
+        HorizontalLayout {
+            padding-left: root.page.below ? 41px : 11px;
+            padding-right: 8px;
+            spacing: root.page.below ? 8px : 11px;
+            if !root.page.below || root.page.icon.width > 0: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: root.page.below ? 15px : 18px;
+                    height: self.width;
+                    source: root.page.icon;
+                    colorize: root.page.coloured ? transparent : ExoLook.text;
+                }
+            }
+            Say {
+                horizontal-stretch: 1;
+                text: root.page.title;
+                overflow: elide;
+            }
+            if root.page.parent: VerticalLayout {
+                alignment: center;
+                Chevron {
+                    right: !root.page.open;
+                }
+            }
+        }
+
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Exo.page-chosen(root.page.id);
+            }
+        }
+        // (Only the arrow folds.)
+        arrow := TouchArea {
+            x: parent.width - self.width;
+            width: root.page.parent ? 32px : 0px;
+            mouse-cursor: pointer;
+            clicked => {
+                Exo.fold(root.page.id);
+            }
+        }
+    }
+}
+
+component PageList inherits Rectangle {
+    // As wide as the longest name needs, within limits.
+    width: max(218px, ExoLook.size * 15.6, min(300px, longest.preferred-width + 108px));
+    background: ExoLook.side;
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        longest := VerticalLayout {
+            width: self.preferred-width;
+            for page in Exo.pages: Say {
+                text: page.title;
+            }
+        }
+    }
+    forward-focus: keys;
+    function came(y: length, height: length) {
+        if (y + list.offset < 0px) {
+            list.offset = -y;
+        } else if (y + height + list.offset > list.height) {
+            list.offset = list.height - y - height;
+        }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                Exo.moved(event.text == Key.UpArrow ? -1 : 1);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 11px;
+        search := LineEdit {
+            property <int> shown: Exo.shown;
+            // (Something was opened: the whole list again.)
+            changed shown => {
+                self.text = "";
+            }
+            placeholder-text: Exo.words.search;
+            icon: @image-url("icons/find.svg");
+            edited(text) => {
+                Exo.look-for(text);
+            }
+            accepted => {
+                if (Exo.found.length > 0) {
+                    Exo.found-chosen(0);
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            list := Scroll {
+                visible: search.text == "";
+                width: parent.width + 9px;
+                x: 0px;
+                long: pages.preferred-height;
+                pages := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width - 9px;
+                    height: self.preferred-height;
+                    alignment: start;
+                    for page in Exo.pages: row := PageRow {
+                        page: page;
+                        chosen: page.id == Exo.page;
+                        came => {
+                            root.came(row.y, row.height);
+                        }
+                    }
+                }
+            }
+            if search.text != "": Scroll {
+                width: parent.width + 9px;
+                x: 0px;
+                long: finds.preferred-height;
+                finds := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width - 9px;
+                    height: self.preferred-height;
+                    alignment: start;
+                    spacing: 1px;
+                    if Exo.found.length == 0: Note {
+                        text: Exo.words.nothing;
+                    }
+                    for one[at] in Exo.found: Rectangle {
+                        height: ExoLook.size * 3;
+                        border-radius: 7px;
+                        background: area.has-hover ? ExoLook.well : transparent;
+                        accessible-role: list-item;
+                        accessible-label: one.name;
+                        accessible-action-default => {
+                            Exo.found-chosen(at);
+                        }
+                        VerticalLayout {
+                            padding-left: 9px;
+                            padding-right: 6px;
+                            alignment: center;
+                            Say {
+                                text: one.name;
+                                overflow: elide;
+                            }
+                            Note {
+                                text: one.page;
+                                wrap: no-wrap;
+                                overflow: elide;
+                            }
+                        }
+
+                        area := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                Exo.found-chosen(at);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: ExoLook.line;
+    }
+}
+
+export component SettingsFrame inherits Rectangle {
+    // So much room there is for the lines, and for a part of the program's own.
+    out property <length> room: content.width - 56px;
+    // The height that is left below the lines, for a part that scrolls itself: `height: frame.rest;`
+    out property <length> rest: max(160px, content.height - 40px - lines.preferred-height - more.preferred-height);
+    background: ExoLook.window;
+    forward-focus: pages;
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Exo.cancel();
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            pages := PageList { }
+            VerticalLayout {
+                content := Scroll {
+                    property <int> shown: Exo.shown;
+                    property <length> top: self.absolute-position.y;
+                    property <length> high: self.height;
+                    property <length> all: self.long;
+                    init => {
+                        Exo.view-top = self.top;
+                        Exo.view-height = self.high;
+                        Exo.view-long = self.all;
+                    }
+                    changed top => {
+                        Exo.view-top = self.top;
+                    }
+                    changed high => {
+                        Exo.view-height = self.high;
+                    }
+                    changed all => {
+                        Exo.view-long = self.all;
+                    }
+                    offset <=> Exo.offset;
+                    changed shown => {
+                        self.offset = 0px;
+                    }
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    min-width: 420px;
+                    long: inside.preferred-height;
+                    inside := VerticalLayout {
+                        y: 0px;
+                        width: content.width;
+                        height: max(content.height, self.preferred-height);
+                        padding: 20px;
+                        padding-left: 26px;
+                        padding-right: 30px;
+                        alignment: start;
+                        lines := VerticalLayout {
+                            alignment: start;
+                            for line in Exo.lines: One {
+                                line: line;
+                            }
+                        }
+                        @children
+                        more := Lines { }
+                    }
+                }
+                if Exo.asks: Line { }
+                if Exo.asks: HorizontalLayout {
+                    padding: 12px;
+                    padding-right: 26px;
+                    spacing: 8px;
+                    alignment: end;
+                    Button {
+                        text: Exo.words.cancel;
+                        clicked => {
+                            Exo.cancel();
+                        }
+                    }
+                    Button {
+                        text: Exo.words.ok;
+                        primary: true;
+                        clicked => {
+                            Exo.ok();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,113 @@
+//! The texts that belong to the window itself. (Those of the settings come from the program, translated already.)
+
+/// In the order of the languages: English, German, Hungarian.
+pub struct Words {
+    pub search: [&'static str; 3],
+    pub nothing: [&'static str; 3],
+    pub cancel: [&'static str; 3],
+    pub ok: [&'static str; 3],
+    pub browse: [&'static str; 3],
+    pub cut: [&'static str; 3],
+    pub copy: [&'static str; 3],
+    pub paste: [&'static str; 3],
+    pub select_all: [&'static str; 3],
+    pub all_back: [&'static str; 3],
+    pub back: [&'static str; 3],
+    pub change: [&'static str; 3],
+    pub press: [&'static str; 3],
+    pub no_key: [&'static str; 3],
+    pub take_away: [&'static str; 3],
+    pub add_folder: [&'static str; 3],
+    pub remove: [&'static str; 3],
+    pub usual: [&'static str; 3],
+    pub reveal: [&'static str; 3],
+    pub add_line: [&'static str; 3],
+    pub add_row: [&'static str; 3],
+}
+
+pub const WORDS: Words = Words {
+    search: ["Search", "Suchen", "Keresés"],
+    nothing: ["Nothing found.", "Nichts gefunden.", "Nincs találat."],
+    cancel: ["Cancel", "Abbrechen", "Mégse"],
+    ok: ["OK", "OK", "OK"],
+    browse: ["Browse", "Durchsuchen", "Tallózás"],
+    cut: ["Cut", "Ausschneiden", "Kivágás"],
+    copy: ["Copy", "Kopieren", "Másolás"],
+    paste: ["Paste", "Einfügen", "Beillesztés"],
+    select_all: ["Select all", "Alles auswählen", "Mindent kijelöl"],
+    all_back: ["All back", "Alle zurück", "Mind vissza"],
+    back: ["Back to the colour of the skin", "Zurück zur Farbe des Skins", "Vissza a skin színére"],
+    change: ["Change", "Ändern", "Módosítás"],
+    press: ["Press the new key …", "Neue Taste drücken …", "Nyomd le az új billentyűt …"],
+    no_key: ["No key", "Keine Taste", "Nincs billentyű"],
+    take_away: ["Take this key away", "Diese Taste entfernen", "Billentyű törlése"],
+    add_folder: ["Add a folder …", "Ordner hinzufügen …", "Mappa hozzáadása …"],
+    remove: ["Remove", "Entfernen", "Eltávolítás"],
+    usual: ["Back to the usual value", "Zurück zum üblichen Wert", "Vissza az alapértékre"],
+    reveal: ["Show", "Anzeigen", "Megmutatás"],
+    add_line: ["Add a line", "Linie hinzufügen", "Vonal hozzáadása"],
+    add_row: ["Add", "Hinzufügen", "Hozzáadás"],
+};
+
+/// The pages that several programs have: they are called the same everywhere, and have the same icon. In the order in which they should stand; the program's own
+/// pages come between "view" and "plugins".
+const PAGES: [(&str, [&str; 3], &str); 8] = [
+    ("general", ["General", "Allgemein", "Általános"], "general"), ("appearance", ["Appearance", "Darstellung", "Megjelenés"], "look"), ("view", ["View", "Ansicht", "Nézet"], "view"),
+    ("favourites", ["Favourite folders", "Lieblingsordner", "Kedvenc mappák"], "favourites"), ("programs", ["Programs", "Programme", "Programok"], "programs"), ("system", ["System", "System", "Rendszer"], "system"),
+    ("plugins", ["Plugins", "Plugins", "Bővítmények"], "plugins"), ("status", ["Status", "Status", "Állapot"], "status"),
+];
+
+/// The name of a page that several programs have, and its icon.
+pub fn page(key: &str, language: usize) -> Option<(&'static str, &'static str)> {
+    PAGES.iter().find(|(name, ..)| *name == key).map(|(_, names, icon)| (names[language], *icon))
+}
+
+/// Of the page about the looks.
+pub(crate) const GENERAL: [&str; 3] = ["General", "Allgemein", "Általános"];
+pub(crate) const SCHEME: [&str; 3] = ["Light or dark", "Hell oder dunkel", "Világos vagy sötét"];
+pub(crate) const SCHEMES: [[&str; 3]; 3] = [["Like the system", "Wie das System", "Mint a rendszer"], ["Light", "Hell", "Világos"], ["Dark", "Dunkel", "Sötét"]];
+pub(crate) const LANGUAGE: [&str; 3] = ["Language", "Sprache", "Nyelv"];
+pub(crate) const COLOURS: [&str; 3] = ["Colours of this skin", "Farben dieses Skins", "A skin színei"];
+pub(crate) const COLOURS_WHAT: [&str; 3] = [
+    "Click on one to change it, at any time. Each skin remembers its own, light and dark separately.",
+    "Ein Klick darauf ändert sie, jederzeit. Jeder Skin merkt sich seine eigenen, hell und dunkel getrennt.",
+    "Kattints rá, és bármikor átírhatod. Minden skin megjegyzi a sajátját, világosban és sötétben külön.",
+];
+pub(crate) const ALWAYS: [[&str; 3]; 2] = [["This skin is always light.", "Dieser Skin ist immer hell.", "Ez a skin mindig világos."], ["This skin is always dark.", "Dieser Skin ist immer dunkel.", "Ez a skin mindig sötét."]];
+pub(crate) const TOO_NEW: [&str; 3] = ["made for a newer version of this program", "für eine neuere Version dieses Programms gemacht", "a program újabb verziójához készült"];
+pub(crate) const MORE_SKINS: [&str; 3] = ["More skins", "Weitere Skins", "További skinek"];
+pub(crate) const MORE_SKINS_WHAT: [&str; 3] = ["Put them into this folder, each as a folder or a zip file with a skin.toml:", "Legen Sie sie in diesen Ordner, jeweils als Ordner oder Zip-Datei mit einer skin.toml:", "Ebbe a mappába tedd őket, mappaként vagy zip fájlként, bennük egy skin.toml:"];
+pub(crate) const OPEN_FOLDER: [&str; 3] = ["Open folder", "Ordner öffnen", "Mappa megnyitása"];
+pub(crate) const LOOK_AGAIN: [&str; 3] = ["Look again", "Neu einlesen", "Újraolvasás"];
+/// In the order of `Colors::all` in skin.rs. (What the last one is for, only the program knows: `Looks::canvas`.)
+pub(crate) const PARTS: [[&str; 3]; 6] = [
+    ["Window", "Fenster", "Ablak"], ["Text", "Text", "Szöveg"], ["Fields", "Felder", "Mezők"], ["Buttons", "Knöpfe", "Gombok"], ["Accent", "Akzent", "Kiemelés"], ["Lines", "Linien", "Vonalak"],
+];
+
+/// The name of a part of a skin, by its place in `Colors::all`.
+pub fn part(at: usize, language: usize) -> &'static str {
+    PARTS.get(at).map_or("", |names| names[language])
+}
+
+/// "de", "hu" and what begins like that ("de_AT"); everything else is English.
+pub fn language(code: &str) -> usize {
+    match code.get(..2) {
+        Some("de") => 1,
+        Some("hu") => 2,
+        _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pages_of_all_programs() {
+        assert_eq!((super::page("status", 2), super::page("rules", 0)), (Some(("Állapot", "status")), None));
+        assert!(super::PAGES.iter().all(|(.., icon)| crate::icons::icon(icon).is_some()));
+    }
+
+    #[test]
+    fn which_language() {
+        assert_eq!(["de", "hu_HU.UTF-8", "en", "", "d", "é"].map(super::language), [1, 2, 0, 0, 0, 0]);
+    }
+}
