@@ -737,6 +737,11 @@ component PageList inherits Rectangle {
         }
     }
     forward-focus: keys;
+    // Into the field above the list; what stands there is replaced by what is written next.
+    public function find() {
+        search.focus();
+        search.select-all();
+    }
     function came(y: length, height: length) {
         if (y + list.offset < 0px) {
             list.offset = -y;
@@ -859,10 +864,23 @@ export component SettingsFrame inherits Rectangle {
     out property <length> rest: max(160px, content.height - 40px - lines.preferred-height - more.preferred-height);
     background: ExoLook.window;
     forward-focus: pages;
+    // Keys only arrive where something has the keyboard. The field that had it goes away with its page, so the list takes it then.
+    property <int> opened: Exo.shown;
+    changed opened => {
+        pages.focus();
+    }
+    init => {
+        pages.focus();
+    }
     FocusScope {
+        // (Not caught before the parts inside have seen it: where a key combination is chosen, Ctrl+F can be chosen, too.)
         key-pressed(event) => {
             if (event.text == Key.Escape) {
                 Exo.cancel();
+                return accept;
+            }
+            if (event.text.to-lowercase() == "f" && event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
+                pages.find();
                 return accept;
             }
             reject

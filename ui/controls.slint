@@ -434,6 +434,9 @@ export component LineEdit inherits Rectangle {
     callback edited(string);
     callback accepted(string);
     callback left();
+    public function select-all() {
+        input.select-all();
+    }
     forward-focus: input;
     min-width: 60px;
     preferred-width: 230px;

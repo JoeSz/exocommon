@@ -128,6 +128,22 @@ fn with_the_mouse(window: &SettingsWindow, settings: &ExoSettings, shoot: &dyn F
     }
     println!("the table: {}", cell());
     assert!(cell().contains("ab"), "{}", cell());
+    // Ctrl+F out of that field: what is written then goes into the search, and not into the table.
+    let find = |what: &str| {
+        let control = || slint::SharedString::from(char::from(Key::Control));
+        send(WindowEvent::KeyPressed { text: control() });
+        keys("f");
+        send(WindowEvent::KeyReleased { text: control() });
+        keys(what);
+        wait(50);
+        settings.read(|all| all.found().len())
+    };
+    let written = cell();
+    let (many, none) = (find("t"), find("qqq"));
+    println!("Ctrl+F: {many} found, then {none}");
+    assert!(many > 0 && none == 0, "the second time it replaces the first text");
+    assert_eq!(cell(), written);
+    find(&String::from(char::from(Key::Backspace)));
     let strength = || settings.read(|all| all.get("e-slider").map(Value::number));
     let was = strength();
     for y in (590..660).step_by(8) {
@@ -136,4 +152,10 @@ fn with_the_mouse(window: &SettingsWindow, settings: &ExoSettings, shoot: &dyn F
     println!("the slider: {was:?} -> {:?}", strength());
     assert!(strength() < was);
     shoot("32-afterwards");
+    // The field with the cursor goes away with its page: the keyboard still works.
+    click(540.0, y - 12.0);
+    settings.open("general").expect("no window possible");
+    wait(50);
+    assert!(find("t") > 0, "Ctrl+F after another page was opened");
+    shoot("33-ctrl-f");
 }

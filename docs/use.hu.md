@@ -88,7 +88,7 @@ Ami több programban is megvan, az `all.common(kulcs)`: a neve és az ikonja min
 
 Az utolsó sorhoz még hozzátehető: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (a mező a név alatt, teljes szélességben), `.read_only()` (csak másolható), `.progress(40)` (folyamatjelző), `.usual(15)` (ha át van írva, nyíl visz vissza), `.secret()` (jelszó, csak kattintásra látszik), `.api_key()` (ugyanaz, de az utolsó négy betűje látszik), `.stored("4f2a")` (a kulcstárban van: az ablak csak ezt a négy betűt kapja meg, a kulcsot soha), `.wrong("…")` (miért nem használható), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (az OK előtt is érvényes).
 Ha egy `list` értéke `Value::NOT_CHOSEN`, a `.hint()` szövege látszik benne. Ami később érkezik (a gép programjai), az a `line_mut("kulcs")` útján kerül be: `names`, `buttons`, `menu`; a `folder` sornak is lehet `.menu()`-je.
-Ugyanaz a kulcs két lapon is szerepelhet: mindkettő ugyanazt mutatja. A keresőnek mindegy az ékezet és a kis- vagy nagybetű.
+Ugyanaz a kulcs két lapon is szerepelhet: mindkettő ugyanazt mutatja. A keresőnek mindegy az ékezet és a kis- vagy nagybetű; a Ctrl+F az ablakban bárhonnan odavisz (ha a program saját része maga dolgozza fel a Ctrl+F-et, akkor ott az marad), az Esc bezárja az ablakot.
 A lapokhoz: `.group()` (vonal fölötte a listában), `.below()` (behúzva az előző alá), `.own("név")` (itt áll a program saját része, az utána írt sorok alá kerülnek; laponként egy), `.also(&[…])` (a kereső ezt is megtalálja a saját részben).
 
 Amelyik rész maga görget (hosszú lista, húzható sorok), a maradék helyet kapja meg: `frame := SettingsFrame { if Exo.own == "keys": KeysPage { height: frame.rest; } }`.

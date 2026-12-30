@@ -88,7 +88,7 @@ Pages that several programs have are made with `all.common(key)`: their name and
 
 More about the last line: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (the field below the name, as wide as the page), `.read_only()` (only to copy), `.progress(40)` (a bar), `.usual(15)` (an arrow leads back when it was changed), `.secret()` (a password, shown after a click), `.api_key()` (the same, but with its last four letters), `.stored("4f2a")` (it lies in the keyring: the window only gets these letters, never the key), `.wrong("…")` (why it cannot be used), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (counts before OK).
 A `list` with `Value::NOT_CHOSEN` shows its `.hint()`. What comes later (programs of the computer) goes in with `line_mut("key")`: `names`, `buttons`, `menu`; a `folder` can have a `.menu()`, too.
-The same key may stand on two pages: both show the same. The search does not mind accents or capital letters.
+The same key may stand on two pages: both show the same. The search does not mind accents or capital letters; Ctrl+F leads to it from everywhere in the window (a part of the program's own that accepts Ctrl+F itself keeps it), Esc closes the window.
 For pages: `.group()` (a line above it in the list), `.below()` (moved in below the one before), `.own("name")` (a part of the program's own stands here, lines that are added after it stand below it; one for each page), `.also(&[…])` (the search finds this, too, in that part).
 
 A part that scrolls itself (a long list, something to drag) takes the room that is left: `frame := SettingsFrame { if Exo.own == "keys": KeysPage { height: frame.rest; } }`.
