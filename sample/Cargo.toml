@@ -15,7 +15,7 @@ qt = ["slint/backend-qt"]
 
 [dependencies]
 exocommon = { path = ".." }
-slint = { version = "1.19", default-features = false, features = ["std", "accessibility", "compat-1-2", "renderer-software", "software-renderer-path"] }
+slint = { version = "1.19", default-features = false, features = ["std", "accessibility", "compat-1-2", "renderer-software", "software-renderer-path", "system-tray"] }
 png = "0.18"
 
 [build-dependencies]

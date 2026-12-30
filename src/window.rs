@@ -74,11 +74,7 @@ macro_rules! settings_window {
                 $crate::__exo_on!(this, exo, on_menu_chosen, |all, id, at| all.menu(id, at.max(0) as usize));
                 $crate::__exo_on!(this, exo, on_skin_chosen, |all, at| all.skin_chosen(at.max(0) as usize));
                 $crate::__exo_on!(this, exo, on_coloured, |all, place, value, done| all.coloured(place.max(0) as usize, Some($crate::skin::Rgb([value.red(), value.green(), value.blue()])), done));
-                $crate::__exo_on!(this, exo, on_colour_typed, |all, place, text| match $crate::skin::Rgb::typed(&text) {
-                    Some(value) => all.coloured(place.max(0) as usize, Some(value), true),
-                    // (No colour: the field shows the old one again.)
-                    None => vec![],
-                });
+                $crate::__exo_on!(this, exo, on_colour_typed, |all, place, text, done| all.colour_typed(place.max(0) as usize, &text, done));
                 $crate::__exo_on!(this, exo, on_colour_back, |all, place| if place < 0 { vec![$crate::Event::Colour { part: None, value: None, done: true }] } else { all.coloured(place as usize, None, true) });
                 $crate::__exo_on!(this, exo, on_usual_again, |all, id| all.usual_again(id));
                 $crate::__exo_on!(this, exo, on_unfold, |all, id| all.unfold(id));
@@ -89,7 +85,7 @@ macro_rules! settings_window {
                 $crate::__exo_on!(this, exo, on_cell, |all, id, row, column, text, done| all.cell(id, row.max(0) as usize, column.max(0) as usize, &text, done));
                 $crate::__exo_on!(this, exo, on_row_added, |all, id| all.row_added(id));
                 $crate::__exo_on!(this, exo, on_row_out, |all, id, at| all.row_out(id, at.max(0) as usize));
-                $crate::__exo_on!(this, exo, on_color_typed, |all, id, text| all.color_typed(id, &text));
+                $crate::__exo_on!(this, exo, on_color_typed, |all, id, text, done| all.color_typed(id, &text, done));
                 $crate::__exo_on!(this, exo, on_color_picked, |all, id, color| all.changed(id, $crate::Value::Text($crate::skin::Rgb([color.red(), color.green(), color.blue()]).text())));
                 $crate::__exo_on!(this, exo, on_taken_out, |all, id, at| all.taken_out(id, at.max(0) as usize));
                 let own = this.clone();
@@ -143,7 +139,14 @@ macro_rules! settings_window {
                 Ok(())
             }
 
+            /// Takes over what stands in a field that was not left yet. For the end of the program; everything that the user does in the window does it by itself.
+            pub fn finish(&self) {
+                let events = self.state.borrow_mut().finish();
+                self.after(events);
+            }
+
             pub fn open(&self, page: &str) -> Result<(), ::slint::PlatformError> {
+                self.finish();
                 self.edit(|all| all.open(page));
                 self.show()
             }

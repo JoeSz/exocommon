@@ -88,6 +88,7 @@ Pages that several programs have are made with `all.common(key)`: their name and
 
 More about the last line: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (the field below the name, as wide as the page), `.read_only()` (only to copy), `.progress(40)` (a bar), `.usual(15)` (an arrow leads back when it was changed), `.secret()` (a password, shown after a click), `.api_key()` (the same, but with its last four letters), `.stored("4f2a")` (it lies in the keyring: the window only gets these letters, never the key), `.wrong("…")` (why it cannot be used), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (counts before OK).
 A `list` with `Value::NOT_CHOSEN` shows its `.hint()`. What comes later (programs of the computer) goes in with `line_mut("key")`: `names`, `buttons`, `menu`; a `folder` can have a `.menu()`, too.
+A text is told when its field is left, with Enter, and always before the next thing that the user does (another page, a button, closing the window). Before the program itself ends, call `settings.finish()`.
 The same key may stand on two pages: both show the same. The search does not mind accents or capital letters; Ctrl+F leads to it from everywhere in the window (a part of the program's own that accepts Ctrl+F itself keeps it), Esc closes the window.
 For pages: `.group()` (a line above it in the list), `.below()` (moved in below the one before), `.own("name")` (a part of the program's own stands here, lines that are added after it stand below it; one for each page), `.also(&[…])` (the search finds this, too, in that part).
 
@@ -145,6 +146,32 @@ each skin (`sample.colors`, `sample.dark`, `sample.icon(&["folder"], OUR_SVG, x,
 Without a skin of its own (`None` above) the window has the colours of the system: a program that lets the user choose light or dark has to change those itself (the palette of Qt, `Palette.color-scheme`).
 
 The page itself says which skins cannot be used and why, and when a skin is always light or dark. The program only hears `Pressed` with `"skins-folder"`, button 0: open the folder.
+
+## The skins
+
+All skins are in `skins/` of this package, for all programs together; no program keeps a copy. A new skin or a new icon is put in here. For a finished program: `bash ../exocommon/tools/pack-skins.sh FOLDER` (the folder in which the program is).
+
+## The icon beside the clock
+
+The same in all programs, and drawn by the desktop as its other menus: first what fits the program, below a line "Open the window" and "Quit".
+
+```toml
+slint = { version = "1.19", features = [ …, "system-tray"] }
+```
+
+```rust
+// In the .slint file: import { ExoTray } from "@exo/tray.slint"; export { ExoTray }
+exocommon::tray_icon!();
+
+all.common("general").tray(language, own.tray, Some(own.stays));       // both switches, "tray" and "tray-stays"; both on is the usual value
+let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
+icon.show(own.tray, picture)?;                                         // again after every change; exocommon::tray::dotted(svg, Some(colour)) puts a dot on it
+icon.entries(vec![Entry::new("", "2 at work"), Entry::new("new", "New chat")]);   // without a key: only a text
+icon.menus(vec![Submenu { name: tr("Favourite folders"), entries }]);      // menus within the menu, if the program wants some
+icon.now("2 at work");                                                 // when the mouse is over it
+```
+
+When the window is closed: only hide it if `exocommon::tray::place()` says that the desktop has a place for the icon. Otherwise nobody could find the program again; then call `slint::quit_event_loop()`.
 
 ## Trying it
 

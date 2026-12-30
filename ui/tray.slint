@@ -1,0 +1,66 @@
+// The icon beside the clock, the same in all Exo programs: first what fits the program, then its menus within the menu, then the window and the end.
+// Filled by src/tray.rs. The menu itself is drawn by the desktop, as all menus there.
+// (In a file of its own: it needs the feature "system-tray" of Slint.)
+
+export struct ExoTrayEntry {
+    name: string,
+    enabled: bool,
+}
+
+export struct ExoTrayMenu {
+    name: string,
+    entries: [ExoTrayEntry],
+}
+
+export component ExoTray inherits SystemTrayIcon {
+    in property <image> picture;
+    in property <string> program;
+    // What goes on, for the mouse over the icon.
+    in property <string> now;
+    in property <[ExoTrayEntry]> entries;
+    in property <[ExoTrayMenu]> menus;
+    in property <string> show-text;
+    in property <string> quit-text;
+    // Which menu (-1: none, it stands in the uppermost), and which entry of it.
+    callback chosen(int, int);
+    callback come();
+    callback quit();
+    icon: root.picture;
+    title: root.program;
+    tooltip: root.now == "" ? root.program : root.program + ": " + root.now;
+    clicked => {
+        root.come();
+    }
+    Menu {
+        for entry[at] in root.entries: MenuItem {
+            title: entry.name;
+            enabled: entry.enabled;
+            activated => {
+                root.chosen(-1, at);
+            }
+        }
+        for menu[which] in root.menus: Menu {
+            title: menu.name;
+            for entry[at] in menu.entries: MenuItem {
+                title: entry.name;
+                enabled: entry.enabled;
+                activated => {
+                    root.chosen(which, at);
+                }
+            }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: root.show-text;
+            activated => {
+                root.come();
+            }
+        }
+        MenuItem {
+            title: root.quit-text;
+            activated => {
+                root.quit();
+            }
+        }
+    }
+}

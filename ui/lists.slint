@@ -488,11 +488,14 @@ export component ColorField inherits HorizontalLayout {
             self.text = self.given;
         }
         accepted(text) => {
-            Exo.color-typed(root.line.id, text);
+            Exo.color-typed(root.line.id, text, true);
+        }
+        edited(text) => {
+            Exo.color-typed(root.line.id, text, false);
         }
         left => {
             if (self.text != self.given) {
-                Exo.color-typed(root.line.id, self.text);
+                Exo.color-typed(root.line.id, self.text, true);
             }
         }
     }

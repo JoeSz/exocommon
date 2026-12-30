@@ -296,8 +296,39 @@ pub struct Settings {
     pub colours: Vec<Colour>,
     wanted: String,
     count: i32,
+    /// What somebody is writing just now, in a field that he has not left yet.
+    typing: Option<Typing>,
     /// Another page is shown, so many times.
     pub shown: i32,
+}
+
+/// A field, and what stands in it.
+#[derive(Debug, Clone)]
+enum Typing {
+    Text(i32, String),
+    Cell(i32, usize, usize, String),
+    Color(i32, String),
+    /// One of the colours of the skin.
+    Colour(usize, String),
+}
+
+impl Typing {
+    /// (None: it belongs to no line.)
+    fn line(&self) -> Option<i32> {
+        match self {
+            Typing::Text(id, _) | Typing::Cell(id, ..) | Typing::Color(id, _) => Some(*id),
+            Typing::Colour(..) => None,
+        }
+    }
+
+    fn same_field(&self, other: &Typing) -> bool {
+        match (self, other) {
+            (Typing::Text(a, _), Typing::Text(b, _)) | (Typing::Color(a, _), Typing::Color(b, _)) => a == b,
+            (Typing::Cell(a, row, column, _), Typing::Cell(b, other_row, other_column, _)) => (a, row, column) == (b, other_row, other_column),
+            (Typing::Colour(a, _), Typing::Colour(b, _)) => a == b,
+            _ => false,
+        }
+    }
 }
 
 /// Adds lines to a page, one after the other. What was added last can be made more precise: `.unit("ms")`, `.hidden()`.
@@ -442,9 +473,15 @@ impl Settings {
     /// From the program: the control shows it.
     pub fn set(&mut self, key: &str, value: impl Into<Value>) {
         let value = value.into();
+        let mut ids = Vec::new();
         for line in self.all_with(key) {
             line.value = value.clone();
             line.turn += 1;
+            ids.push(line.id);
+        }
+        // (The field shows this now, and not any more what was being written in it.)
+        if self.typing.as_ref().and_then(Typing::line).is_some_and(|id| ids.contains(&id)) {
+            self.typing = None;
         }
     }
 
@@ -561,8 +598,35 @@ impl Settings {
         self.pages.iter_mut().flat_map(|page| &mut page.lines).find(|line| line.id == id)
     }
 
+    /// Takes over what was written in a field that was not left yet. A field that goes away with its page never says that it was left, and a button does not take
+    /// the keyboard away from it: so this comes before everything else that the user does. (And before the program ends.)
+    pub fn finish(&mut self) -> Vec<Event> {
+        match self.typing.take() {
+            Some(Typing::Text(id, text)) => self.changed(id, Value::Text(text)),
+            Some(Typing::Cell(id, row, column, text)) => self.cell(id, row, column, &text, true),
+            Some(Typing::Color(id, text)) => self.color_typed(id, &text, true),
+            Some(Typing::Colour(place, text)) => self.colour_typed(place, &text, true),
+            None => vec![],
+        }
+    }
+
+    /// Something is being written. (In another field than before: that one is finished.)
+    fn write(&mut self, new: Typing) -> Vec<Event> {
+        let events = if self.typing.as_ref().is_some_and(|old| !old.same_field(&new)) { self.finish() } else { vec![] };
+        self.typing = Some(new);
+        events
+    }
+
     /// The control shows it already.
     pub fn changed(&mut self, id: i32, value: Value) -> Vec<Event> {
+        // (Of the same line: this is newer.)
+        let mut events = if self.typing.as_ref().is_some_and(|typing| typing.line() != Some(id)) { self.finish() } else { vec![] };
+        self.typing = None;
+        events.extend(self.takes(id, value));
+        events
+    }
+
+    fn takes(&mut self, id: i32, value: Value) -> Vec<Event> {
         let asks = self.asks;
         let Some(line) = self.by_id(id) else { return vec![] };
         if line.value == value {
@@ -627,9 +691,10 @@ impl Settings {
 
     /// Opens or closes the lines that stand within this one.
     pub fn unfold(&mut self, id: i32) -> Vec<Event> {
-        let Some(key) = self.by_id(id).map(|line| line.key.clone()) else { return vec![] };
+        let events = self.finish();
+        let Some(key) = self.by_id(id).map(|line| line.key.clone()) else { return events };
         if self.is_unfolded(&key) { self.unfolded.retain(|one| *one != key) } else { self.unfolded.push(key) }
-        vec![]
+        events
     }
 
     /// An entry was dragged to another place.
@@ -666,18 +731,28 @@ impl Settings {
     /// A field of a table. (Told when it is left, as with every text.)
     pub fn cell(&mut self, id: i32, row: usize, column: usize, text: &str, done: bool) -> Vec<Event> {
         if !done && !self.asks {
-            return vec![];
+            return self.write(Typing::Cell(id, row, column, text.to_owned()));
         }
-        self.tabled(id, false, |all| all.get_mut(row).and_then(|row| row.get_mut(column)).into_iter().for_each(|cell| text.clone_into(cell)))
+        // (Another field of the same table may not have been left yet.)
+        if self.typing.as_ref().is_some_and(|typing| typing.same_field(&Typing::Cell(id, row, column, String::new()))) {
+            self.typing = None;
+        }
+        let mut events = self.finish();
+        events.extend(self.tabled(id, false, |all| all.get_mut(row).and_then(|row| row.get_mut(column)).into_iter().for_each(|cell| text.clone_into(cell))));
+        events
     }
 
     pub fn row_added(&mut self, id: i32) -> Vec<Event> {
+        let mut events = self.finish();
         let columns = self.by_id(id).map_or(0, |line| line.names.len());
-        self.tabled(id, true, |all| all.push(vec![String::new(); columns]))
+        events.extend(self.tabled(id, true, |all| all.push(vec![String::new(); columns])));
+        events
     }
 
     pub fn row_out(&mut self, id: i32, at: usize) -> Vec<Event> {
-        self.tabled(id, true, |all| if at < all.len() { drop(all.remove(at)) })
+        let mut events = self.finish();
+        events.extend(self.tabled(id, true, |all| if at < all.len() { drop(all.remove(at)) }));
+        events
     }
 
     fn tabled(&mut self, id: i32, anew: bool, change: impl FnOnce(&mut Vec<Vec<String>>)) -> Vec<Event> {
@@ -689,7 +764,10 @@ impl Settings {
     }
 
     /// From the picker. Half a colour, or a word that is none, brings the old one back.
-    pub fn color_typed(&mut self, id: i32, text: &str) -> Vec<Event> {
+    pub fn color_typed(&mut self, id: i32, text: &str, done: bool) -> Vec<Event> {
+        if !done {
+            return self.write(Typing::Color(id, text.to_owned()));
+        }
         match Rgb::typed(text) {
             Some(color) => {
                 let events = self.changed(id, Value::Text(color.text()));
@@ -697,6 +775,7 @@ impl Settings {
                 events
             }
             None => {
+                self.typing = None;
                 self.by_id(id).into_iter().for_each(|line| line.turn += 1);
                 vec![]
             }
@@ -717,7 +796,7 @@ impl Settings {
     /// While somebody types nobody is told: `done` comes when the field is left, or with Enter.
     pub fn written(&mut self, id: i32, text: &str, done: bool) -> Vec<Event> {
         // (With "OK" it is taken at once: the button may be pressed before the field was left.)
-        if done || self.asks { self.changed(id, Value::Text(text.to_owned())) } else { vec![] }
+        if done || self.asks { self.changed(id, Value::Text(text.to_owned())) } else { self.write(Typing::Text(id, text.to_owned())) }
     }
 
     pub fn skin_chosen(&mut self, at: usize) -> Vec<Event> {
@@ -727,7 +806,21 @@ impl Settings {
 
     /// `place`: in `colours`.
     pub fn coloured(&mut self, place: usize, value: Option<Rgb>, done: bool) -> Vec<Event> {
-        self.colours.get(place).map(|colour| Event::Colour { part: Some(colour.part), value, done }).into_iter().collect()
+        let mut events = self.finish();
+        events.extend(self.colours.get(place).map(|colour| Event::Colour { part: Some(colour.part), value, done }));
+        events
+    }
+
+    /// One of the colours of the skin as a text. (That is no colour: the field shows the old one again.)
+    pub fn colour_typed(&mut self, place: usize, text: &str, done: bool) -> Vec<Event> {
+        let new = Typing::Colour(place, text.to_owned());
+        if !done {
+            return self.write(new);
+        }
+        if self.typing.as_ref().is_some_and(|old| old.same_field(&new)) {
+            self.typing = None;
+        }
+        Rgb::typed(text).map_or_else(Vec::new, |value| self.coloured(place, Some(value), true))
     }
 
     pub fn pressed(&mut self, id: i32, button: usize) -> Vec<Event> {
@@ -735,23 +828,31 @@ impl Settings {
         if let Some(page) = self.by_id(id).filter(|line| line.kind == Kind::Go).map(|line| line.key.clone()).and_then(|key| self.pages.iter().position(|page| page.key == key)) {
             return self.page_chosen(page);
         }
-        self.by_id(id).map(|line| Event::Pressed { key: line.key.clone(), button }).into_iter().collect()
+        let mut events = self.finish();
+        events.extend(self.by_id(id).map(|line| Event::Pressed { key: line.key.clone(), button }));
+        events
     }
 
     pub fn menu(&mut self, id: i32, at: usize) -> Vec<Event> {
-        self.by_id(id).map(|line| Event::Menu { key: line.key.clone(), at }).into_iter().collect()
+        let mut events = self.finish();
+        events.extend(self.by_id(id).map(|line| Event::Menu { key: line.key.clone(), at }));
+        events
     }
 
     pub fn browse(&mut self, id: i32) -> Vec<Event> {
-        self.by_id(id).map(|line| Event::Browse { key: line.key.clone() }).into_iter().collect()
+        let mut events = self.finish();
+        events.extend(self.by_id(id).map(|line| Event::Browse { key: line.key.clone() }));
+        events
     }
 
     pub fn page_chosen(&mut self, at: usize) -> Vec<Event> {
+        let mut events = self.finish();
         if at == self.page || at >= self.pages.len() {
-            return vec![];
+            return events;
         }
         self.go(at);
-        vec![Event::Opened { page: self.page_key().to_owned() }]
+        events.push(Event::Opened { page: self.page_key().to_owned() });
+        events
     }
 
     /// With the arrows: the next one, or the one before, of those that are seen.
@@ -783,28 +884,35 @@ impl Settings {
         let folds: Vec<String> = self.pages[page].lines.iter().filter(|line| line.name == name && !line.inside.is_empty()).map(|line| line.inside.clone()).collect();
         folds.into_iter().for_each(|key| if !self.is_unfolded(&key) { self.unfolded.push(key) });
         if page == self.page {
+            let events = self.finish();
             self.go(page);
-            return vec![];
+            return events;
         }
         self.page_chosen(page)
     }
 
     pub fn ok(&mut self) -> Vec<Event> {
+        let mut events = self.finish();
         // (The user is led to what is wrong.)
         if let Some(page) = self.pages.iter().position(|page| page.lines.iter().any(|line| line.shown && !line.wrong.is_empty())) {
-            return self.page_chosen(page);
+            events.extend(self.page_chosen(page));
+            return events;
         }
         let before = std::mem::take(&mut self.before);
         let changed = before.into_iter().filter_map(|(key, before)| Some((self.get(&key).filter(|now| **now != before)?.clone(), key))).map(|(value, key)| (key, value)).collect();
-        vec![Event::Kept(changed), Event::Close]
+        events.extend([Event::Kept(changed), Event::Close]);
+        events
     }
 
     /// Everything is as it was when the window was opened. (Without "OK" there is nothing to take back.)
     pub fn cancel(&mut self) -> Vec<Event> {
-        let before = std::mem::take(&mut self.before);
         if !self.asks {
-            return vec![Event::Close];
+            let mut events = self.finish();
+            events.push(Event::Close);
+            return events;
         }
+        self.typing = None;
+        let before = std::mem::take(&mut self.before);
         let mut events = Vec::new();
         for (key, value) in before {
             let Some(line) = self.line(&key).filter(|line| line.value != value) else { continue };
@@ -898,6 +1006,17 @@ impl<'a> Maker<'a> {
 
     pub fn switch(self, key: &str, name: impl Into<String>, what: impl Into<String>, on: bool) -> Self {
         self.add(Kind::Switch, key, name, what, Value::On(on))
+    }
+
+    /// The two switches about the icon beside the clock, called the same in all programs: "tray", and "tray-stays" (the program stays there when its window is
+    /// closed; None: this program has no such choice).
+    pub fn tray(self, language: usize, on: bool, stays: Option<bool>) -> Self {
+        let [name, what, stays_name, stays_what] = words::TRAY.map(|texts| texts[language]);
+        let this = self.switch("tray", name, what, on).usual(true);
+        match stays {
+            Some(stays) => this.switch("tray-stays", stays_name, stays_what, stays).usual(true).enabled(on),
+            None => this,
+        }
     }
 
     fn names(mut self, names: &[impl AsRef<str>]) -> Self {
@@ -1213,6 +1332,49 @@ mod tests {
     }
 
     #[test]
+    fn what_is_being_written_is_not_lost() {
+        let mut all = settings(false);
+        let (name, tray, ocr) = (id(&all, "name"), id(&all, "tray"), id(&all, "ocr"));
+        // Another page, before the field has said that it was left. (It says so later, or never.)
+        assert!(all.written(name, "abc", false).is_empty());
+        let other = all.pages.len() - 1;
+        let events = all.page_chosen(other);
+        assert_eq!((&events[0], events.len()), (&changed("name", "abc"), 2));
+        assert!(all.written(name, "abc", true).is_empty() && all.finish().is_empty(), "told once");
+        // A button, a switch and closing the window hear of it before themselves.
+        all.written(name, "d", false);
+        assert_eq!(all.pressed(ocr, 0), [changed("name", "d"), Event::Pressed { key: "ocr".into(), button: 0 }]);
+        all.written(name, "e", false);
+        assert_eq!(all.changed(tray, false.into()), [changed("name", "e"), changed("tray", false)]);
+        all.written(name, "f", false);
+        assert_eq!(all.cancel(), [changed("name", "f"), Event::Close]);
+        // Listed anew in between: it is still known. What the program sets is newer.
+        all.written(name, "g", false);
+        assert_eq!(all.finish(), [changed("name", "g")]);
+        all.written(name, "h", false);
+        all.set("name", "of the program");
+        assert!(all.finish().is_empty() && all.get("name").unwrap().text() == "of the program");
+    }
+
+    #[test]
+    fn half_a_row_and_half_a_colour_are_not_lost() {
+        let mut all = Settings::new("en");
+        all.page("programs", "Programs", "").table("programs", "Programs", "", &["Name", "Command"], &[vec![String::new(); 2]]).color("back", "Background", "", "#404040");
+        let (table, back) = (id(&all, "programs"), id(&all, "back"));
+        all.cell(table, 0, 0, "GIMP", false);
+        assert_eq!(all.cell(table, 0, 1, "gimp", false).len(), 1, "from one field to the next");
+        all.row_added(table);
+        assert_eq!(all.get("programs").unwrap().rows(), [["GIMP", "gimp"], ["", ""]]);
+        all.color_typed(back, "#ffffff", false);
+        assert_eq!(all.finish(), [changed("back", "#ffffff")]);
+        all.color_typed(back, "#ff", false);
+        assert!(all.finish().is_empty(), "that is no colour yet");
+        all.colours = vec![Colour { part: 4, value: Rgb([1, 2, 3]), own: false, name: "Accent".into() }];
+        all.colour_typed(0, "#0a0b0c", false);
+        assert_eq!(all.finish(), [Event::Colour { part: Some(4), value: Some(Rgb([10, 11, 12])), done: true }]);
+    }
+
+    #[test]
     fn only_with_ok() {
         let mut all = settings(true);
         let (tray, name, rest, scheme) = (id(&all, "tray"), id(&all, "name"), id(&all, "rest"), id(&all, "scheme"));
@@ -1368,7 +1530,7 @@ mod tests {
         all.row_added(table);
         assert_eq!(all.get("programs").unwrap().rows(), [["GIMP", "gimp"], ["", ""]]);
         assert_eq!(all.row_out(table, 0), [changed("programs", vec![vec![String::new(), String::new()]])]);
-        assert_eq!((all.color_typed(back, "abc"), all.color_typed(back, "red")), (vec![changed("back", "#aabbcc")], vec![]));
+        assert_eq!((all.color_typed(back, "abc", true), all.color_typed(back, "red", true)), (vec![changed("back", "#aabbcc")], vec![]));
     }
 
     #[test]

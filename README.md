@@ -1,6 +1,6 @@
 # ExoCommon
 
-What ExoAgent, ExoImageViewer, ExoImageBrowser and ExoMotion have in common: **one settings window**, written once, and the skins.
+What ExoAgent, ExoImageViewer, ExoImageBrowser and ExoMotion have in common: **one settings window**, written once, the skins, and the icon beside the clock.
 
 A program lists its settings. The window, the search, light and dark, the skins, the colours that can be changed by hand and the texts around all of it (English, German, Hungarian)
 come from here.
@@ -32,6 +32,7 @@ all.page("general", "General", "general")
 | `src/looks.rs`, `src/skin.rs` | light and dark, the skins, the user's own colours |
 | `src/window.rs` | ties both together, as a macro: Slint makes its types anew in every program |
 | `build-help/` | one function for the `build.rs` of a program |
+| `skins/` | the skins that all programs bring along: only here, no program has a copy. `tools/pack-skins.sh FOLDER` puts them beside a finished program |
 | `sample/` | the small program |
 
 License: GPL-3.0-or-later.

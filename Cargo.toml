@@ -5,7 +5,7 @@ default-members = [".", "build-help"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.2"
+version = "0.4.0"
 edition = "2021"
 publish = false
 license = "GPL-3.0-or-later"
@@ -26,6 +26,10 @@ doctest = false
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 flate2 = "1"
+
+# (Asks whether the desktop has a place for the icon beside the clock; all four programs have it anyway.)
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
 
 [profile.release]
 strip = true

@@ -88,6 +88,7 @@ Ami több programban is megvan, az `all.common(kulcs)`: a neve és az ikonja min
 
 Az utolsó sorhoz még hozzátehető: `.unit("ms")`, `.step(10)`, `.hint("…")`, `.wide(300)`, `.full()` (a mező a név alatt, teljes szélességben), `.read_only()` (csak másolható), `.progress(40)` (folyamatjelző), `.usual(15)` (ha át van írva, nyíl visz vissza), `.secret()` (jelszó, csak kattintásra látszik), `.api_key()` (ugyanaz, de az utolsó négy betűje látszik), `.stored("4f2a")` (a kulcstárban van: az ablak csak ezt a négy betűt kapja meg, a kulcsot soha), `.wrong("…")` (miért nem használható), `.buttons(&[…])`, `.menu(&[…])`, `.badge("1.2", 0)`, `.bad(true)`, `.shown(false)`, `.enabled(false)`, `.at_once()` (az OK előtt is érvényes).
 Ha egy `list` értéke `Value::NOT_CHOSEN`, a `.hint()` szövege látszik benne. Ami később érkezik (a gép programjai), az a `line_mut("kulcs")` útján kerül be: `names`, `buttons`, `menu`; a `folder` sornak is lehet `.menu()`-je.
+A beírt szövegről a program akkor értesül, ha a felhasználó elhagyja a mezőt, Entert nyom, vagy bármi mást csinál (másik lap, gomb, az ablak bezárása), mindig a másik esemény előtt. Mielőtt maga a program kilép, hívd a `settings.finish()`-t.
 Ugyanaz a kulcs két lapon is szerepelhet: mindkettő ugyanazt mutatja. A keresőnek mindegy az ékezet és a kis- vagy nagybetű; a Ctrl+F az ablakban bárhonnan odavisz (ha a program saját része maga dolgozza fel a Ctrl+F-et, akkor ott az marad), az Esc bezárja az ablakot.
 A lapokhoz: `.group()` (vonal fölötte a listában), `.below()` (behúzva az előző alá), `.own("név")` (itt áll a program saját része, az utána írt sorok alá kerülnek; laponként egy), `.also(&[…])` (a kereső ezt is megtalálja a saját részben).
 
@@ -145,6 +146,32 @@ A skinek kártyája egy kis kép a skin színeiben. A program a sajátját is me
 Ha skin nélkül nincs saját szín (fent a `None`), az ablak a rendszer színeit veszi át: a világos vagy sötét választást ilyenkor a programnak kell átadnia a rendszer felé (Qt-paletta, `Palette.color-scheme`).
 
 Az oldal magától kiírja, melyik skin nem használható és miért, és azt is, ha egy skin csak világos vagy csak sötét. A program dolga csak a `Pressed`, `"skins-folder"`, 0. gomb: a mappa megnyitása.
+
+## A skinek
+
+Minden skin ennek a csomagnak a `skins/` mappájában van, az összes programé együtt; egyik program sem tart belőle másolatot. Új skin vagy új ikon ide kerül. A kész programhoz: `bash ../exocommon/tools/pack-skins.sh MAPPA` (az a mappa, amelyben a program van).
+
+## Az ikon az óra mellett
+
+Minden programban ugyanaz, és az asztal rajzolja, mint a többi menüjét: fent, ami az adott programhoz illik, alatta egy vonal után „Ablak megnyitása” és „Kilépés”.
+
+```toml
+slint = { version = "1.19", features = [ …, "system-tray"] }
+```
+
+```rust
+// A .slint fájlban: import { ExoTray } from "@exo/tray.slint"; export { ExoTray }
+exocommon::tray_icon!();
+
+all.common("general").tray(language, own.tray, Some(own.stays));       // mindkét kapcsoló: "tray" és "tray-stays"; alapból mindkettő be van kapcsolva
+let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
+icon.show(own.tray, picture)?;                                         // minden változás után újra; az exocommon::tray::dotted(svg, Some(szín)) pöttyöt tesz rá
+icon.entries(vec![Entry::new("", "2 dolgozik"), Entry::new("new", "Új beszélgetés")]);   // kulcs nélkül csak szöveg
+icon.menus(vec![Submenu { name: tr("Kedvenc mappák"), entries }]);          // almenük, ha a program szeretne
+icon.now("2 dolgozik");                                                // ha az egér fölötte van
+```
+
+Az ablak bezárásakor csak akkor rejtsd el, ha az `exocommon::tray::place()` szerint van hely az ikonnak. Különben senki sem találná meg újra a programot; ilyenkor hívd a `slint::quit_event_loop()`-ot.
 
 ## Kipróbálás
 

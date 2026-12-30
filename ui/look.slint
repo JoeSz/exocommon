@@ -198,7 +198,8 @@ export global Exo {
     callback cell(int, int, int, string, bool);
     callback row-added(int);
     callback row-out(int, int);
-    callback color-typed(int, string);
+    // `done`: the field was left, or Enter.
+    callback color-typed(int, string, bool);
     callback color-picked(int, color);
     // What the frame shows of the page: for something that is dragged beyond its edge.
     in-out property <length> offset;
@@ -214,7 +215,7 @@ export global Exo {
     callback skin-chosen(int);
     // `done`: the mouse was let go.
     callback coloured(int, color, bool);
-    callback colour-typed(int, string);
+    callback colour-typed(int, string, bool);
     // -1: all of them.
     callback colour-back(int);
     callback ok();

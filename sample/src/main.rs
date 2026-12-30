@@ -1,4 +1,4 @@
-//! exocommon-sample [--ok] [--lang hu] [--skins FOLDER] [--dark | --light] [--pictures FOLDER] [--page KEY] [--shot FILE] [--system] [--cards] [--size 900x700]
+//! exocommon-sample [--ok] [--lang hu] [--skins FOLDER] [--dark | --light] [--pictures FOLDER] [--page KEY] [--shot FILE] [--system] [--cards] [--size 900x700] [--tray]
 //!
 //! With --pictures it plays through its pages without a screen and takes a picture of each.
 
@@ -16,6 +16,7 @@ use slint::ComponentHandle;
 
 slint::include_modules!();
 exocommon::settings_window!(SettingsWindow);
+exocommon::tray_icon!();
 
 const ICONS: [(&str, &str); 3] = [
     ("red", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#d9453d"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>"##),
@@ -131,6 +132,25 @@ fn main() {
                 window.window().set_size(slint::LogicalSize::new(width, height));
             }
             settings.open(&value("--page").unwrap_or("general".to_owned())).expect("no window possible");
+            let mut icon = ExoTrayIcon::new("ExoCommon", &language, {
+                let settings = settings.clone();
+                move |what| {
+                    println!("{what:?}");
+                    match what {
+                        exocommon::Tray::Window => settings.show().expect("no window possible"),
+                        exocommon::Tray::Chosen(key) => drop(settings.open(&key)),
+                        exocommon::Tray::Quit => drop(slint::quit_event_loop()),
+                    }
+                }
+            });
+            if has("--tray") {
+                println!("a place for it: {}", exocommon::tray::place());
+                let picture = exocommon::tray::dotted(ICONS[1].1, Some(Rgb([240, 160, 32])));
+                icon.show(true, slint::Image::load_from_svg_data(picture.as_bytes()).expect("a picture of ours")).expect("the icon beside the clock");
+                icon.now("3 / 7");
+                icon.entries(vec![exocommon::tray::Entry::new("", "3 / 7"), exocommon::tray::Entry::new("appearance", "Appearance")]);
+                icon.menus(vec![exocommon::tray::Submenu { name: "More".to_owned(), entries: vec![exocommon::tray::Entry::new("keys", "Keys"), exocommon::tray::Entry::new("plugins", "Plugins")] }]);
+            }
             // (A picture of the real window, with the real way of drawing; then it ends.)
             let end = slint::Timer::default();
             if let Some(file) = value("--shot") {

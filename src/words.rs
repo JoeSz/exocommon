@@ -62,6 +62,19 @@ pub fn page(key: &str, language: usize) -> Option<(&'static str, &'static str)> 
     PAGES.iter().find(|(name, ..)| *name == key).map(|(_, names, icon)| (names[language], *icon))
 }
 
+/// The last two entries in the menu of the icon beside the clock.
+pub fn tray(language: usize) -> (&'static str, &'static str) {
+    [("Open the window", "Quit"), ("Fenster öffnen", "Beenden"), ("Ablak megnyitása", "Kilépés")][language]
+}
+
+/// The two switches for it, each with its explanation.
+pub(crate) const TRAY: [[&str; 3]; 4] = [
+    ["Icon beside the clock", "Symbol neben der Uhr", "Ikon az óra mellett"],
+    ["With a small menu. Some desktops (GNOME) need an extension for it.", "Mit einem kleinen Menü. Manche Desktops (GNOME) brauchen dafür eine Erweiterung.", "Kis menüvel. Egyes asztali környezetekhez (GNOME) bővítmény kell hozzá."],
+    ["The program stays there when its window is closed", "Das Programm bleibt dort, wenn sein Fenster geschlossen wird", "Bezárt ablaknál ott marad a program"],
+    ["Off: it ends with its window.", "Aus: Es endet mit seinem Fenster.", "Kikapcsolva az ablakkal együtt kilép."],
+];
+
 /// Of the page about the looks.
 pub(crate) const GENERAL: [&str; 3] = ["General", "Allgemein", "Általános"];
 pub(crate) const SCHEME: [&str; 3] = ["Light or dark", "Hell oder dunkel", "Világos vagy sötét"];

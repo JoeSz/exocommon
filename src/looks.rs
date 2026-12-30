@@ -46,7 +46,7 @@ impl Sample<'_> {
     }
 }
 
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let part = |three: &[u8]| {
         let all = three.iter().fold(0u32, |sum, byte| sum << 8 | u32::from(*byte)) << (8 * (3 - three.len()));
@@ -284,6 +284,18 @@ mod tests {
 
     fn changed(key: &str, at: usize) -> Event {
         Event::Changed { key: key.into(), value: Value::At(at) }
+    }
+
+    /// Those that all programs bring along (skins/). (Only where the source is: the tests also run elsewhere.)
+    #[test]
+    fn our_own_skins() {
+        let folder = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/skins"));
+        if !folder.is_dir() {
+            return;
+        }
+        let looks = Looks::new(&[folder.clone()], vec![Plain::new("", "Usual", None)]);
+        assert!(looks.bad.is_empty() && looks.skins.len() == std::fs::read_dir(&folder).unwrap().count(), "{:?}", looks.bad);
+        assert!(looks.skins.iter().all(|(id, _)| folder.join(id).join("LICENSE.txt").is_file() || !folder.join(id).join("icons").exists()), "icons say where they are from");
     }
 
     #[test]

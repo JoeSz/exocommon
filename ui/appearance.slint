@@ -310,11 +310,14 @@ export component Colours inherits VerticalLayout {
                     self.text = self.given;
                 }
                 accepted(text) => {
-                    Exo.colour-typed(root.open, text);
+                    Exo.colour-typed(root.open, text, true);
+                }
+                edited(text) => {
+                    Exo.colour-typed(root.open, text, false);
                 }
                 left => {
                     if (self.text != self.given) {
-                        Exo.colour-typed(root.open, self.text);
+                        Exo.colour-typed(root.open, self.text, true);
                     }
                 }
             }

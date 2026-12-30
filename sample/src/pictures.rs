@@ -75,6 +75,21 @@ pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {
     keys("t");
     shoot("21-found");
     keys(&String::from(char::from(Key::Backspace)));
+    // Something is written, and at once another page is chosen: it is kept, and stands there again.
+    settings.open("general").expect("no window possible");
+    let name = || settings.read(|all| all.get("name").map(|value| value.text().to_owned())).unwrap_or_default();
+    let mut y = 380.0;
+    while name().is_empty() && y < 640.0 {
+        click(940.0, y);
+        keys("xy");
+        settings.read(|all| assert!(all.asks || all.get("name").is_some_and(|value| value.text().is_empty()), "not told while somebody types"));
+        click(110.0, 101.0);
+        settings.open("general").expect("no window possible");
+        y += 16.0;
+    }
+    println!("written before the other page: {:?}", name());
+    assert!(name().contains("xy"), "lost");
+    shoot("23-kept");
     // The switch in the first line, by a click on its name; then it has to be off.
     let before = settings.read(|all| all.get("tray").cloned());
     click(340.0, 78.0);
