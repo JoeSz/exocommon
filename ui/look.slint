@@ -287,5 +287,8 @@ export global ExoLook {
     out property <color> warn: root.dark ? #f0c26a : #8a5a00;
     out property <color> bad: root.dark ? #ff9a90 : #b3261e;
     out property <length> size: Exo.size;
+    // Something beside it, and the name of a part: the three sizes of letters in all programs.
+    out property <length> small: Exo.size - 2px;
+    out property <length> large: Exo.size + 2px;
     out property <length> high: Exo.size * 2;
 }

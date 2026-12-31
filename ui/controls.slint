@@ -3,6 +3,61 @@
 // The names and properties of Button, LineEdit, SpinBox and ChoiceBox are those of std-widgets.
 
 import { Exo, ExoLook, ExoTip } from "look.slint";
+import { ExoMenu } from "menu_colors.slint";
+
+// Stands once in every window that has menus, and shows nothing: the menus get the colours and the size of the letters from here, also when the system changes
+// between light and dark.
+export component MenuDress inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    property <color> its-window: ExoLook.window;
+    changed its-window => {
+        ExoMenu.window = root.its-window;
+    }
+    property <color> its-text: ExoLook.text;
+    changed its-text => {
+        ExoMenu.text = root.its-text;
+    }
+    property <color> its-accent: ExoLook.accent;
+    changed its-accent => {
+        ExoMenu.accent = root.its-accent;
+    }
+    property <color> its-ink: ExoLook.ink;
+    changed its-ink => {
+        ExoMenu.ink = root.its-ink;
+    }
+    property <color> its-quiet: ExoLook.quiet;
+    changed its-quiet => {
+        ExoMenu.quiet = root.its-quiet;
+    }
+    property <color> its-raised: ExoLook.raised;
+    changed its-raised => {
+        ExoMenu.raised = root.its-raised;
+    }
+    property <color> its-pointed: ExoLook.pointed;
+    changed its-pointed => {
+        ExoMenu.pointed = root.its-pointed;
+    }
+    property <color> its-bad: ExoLook.bad;
+    changed its-bad => {
+        ExoMenu.bad = root.its-bad;
+    }
+    property <length> its-size: ExoLook.size;
+    changed its-size => {
+        ExoMenu.size = root.its-size;
+    }
+    init => {
+        ExoMenu.window = root.its-window;
+        ExoMenu.text = root.its-text;
+        ExoMenu.accent = root.its-accent;
+        ExoMenu.ink = root.its-ink;
+        ExoMenu.quiet = root.its-quiet;
+        ExoMenu.raised = root.its-raised;
+        ExoMenu.pointed = root.its-pointed;
+        ExoMenu.bad = root.its-bad;
+        ExoMenu.size = root.its-size;
+    }
+}
 
 export component Say inherits Text {
     color: ExoLook.text;
@@ -164,7 +219,9 @@ export component Tip inherits Rectangle {
 export component Button inherits Rectangle {
     in property <string> text;
     in property <string> tip;
+    // The one that matters here, blue. And one that takes something away, in red letters.
     in property <bool> primary;
+    in property <bool> bad;
     in property <bool> enabled: true;
     callback clicked();
     min-height: ExoLook.high;
@@ -186,7 +243,7 @@ export component Button inherits Rectangle {
         width: parent.width - 8px;
         height: 100%;
         text: root.text;
-        color: root.primary ? ExoLook.on-accent : ExoLook.text;
+        color: root.primary ? ExoLook.on-accent : root.bad ? ExoLook.bad : ExoLook.text;
         font-weight: root.primary ? 600 : 400;
         horizontal-alignment: center;
         overflow: elide;
@@ -717,24 +774,6 @@ export component Line inherits Rectangle {
     background: ExoLook.line;
 }
 
-// The name of a part of a page; at its right something that belongs to all of it.
-export component Head inherits HorizontalLayout {
-    in property <string> name;
-    in property <bool> first;
-    padding-top: root.first ? 0px : 24px;
-    padding-bottom: 4px;
-    spacing: 10px;
-    Say {
-        text: root.name;
-        font-size: ExoLook.size * 1.1;
-        font-weight: 700;
-        horizontal-stretch: 1;
-        wrap: word-wrap;
-    }
-
-    @children
-}
-
 // Only an icon to press: takes something away, if it has no other one.
 export component Cross inherits Rectangle {
     in property <string> name;
@@ -775,6 +814,95 @@ export component Cross inherits Rectangle {
             }
         }
     }
+}
+
+// A short message at the lower edge: what has happened, perhaps with a way back. The program places it (x is in the middle by itself) and says how wide it may be (`room`), shows it with "if", and
+// takes it away after a few seconds or when `gone` is called.
+export component Toast inherits Rectangle {
+    in property <string> text;
+    // What can be done about it, "Undo". Empty: nothing.
+    in property <string> action;
+    in property <string> close-name;
+    // 0 only said, 1 good, 2 bad, 3 a warning
+    in property <int> tone;
+    callback done();
+    callback gone();
+    // How wide it may get: the window without a margin.
+    in property <length> room: 640px;
+    width: min(root.room, row.preferred-width);
+    horizontal-stretch: 0;
+    height: ExoLook.size * 2.9;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: root.tone == 2 ? ExoLook.bad : root.tone == 3 ? ExoLook.warn : ExoLook.pointed;
+    background: ExoLook.window;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 5px;
+    drop-shadow-color: #00000060;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    // (Nothing behind it is pressed.)
+    TouchArea { }
+
+    row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 7px;
+        spacing: 12px;
+        Say {
+            text: root.text;
+            color: root.tone == 2 ? ExoLook.bad : ExoLook.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.action != "": Rectangle {
+            width: act.preferred-width + 12px;
+            horizontal-stretch: 0;
+            accessible-role: button;
+            accessible-label: root.action;
+            accessible-action-default => {
+                root.done();
+            }
+            act := Say {
+                text: root.action;
+                color: ExoLook.ink;
+                font-weight: 600;
+            }
+            Press {
+                clicked => {
+                    root.done();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Cross {
+                name: root.close-name;
+                tips: false;
+                ink: ExoLook.quiet;
+                clicked => {
+                    root.gone();
+                }
+            }
+        }
+    }
+}
+
+// The name of a part of a page; at its right something that belongs to all of it.
+export component Head inherits HorizontalLayout {
+    in property <string> name;
+    in property <bool> first;
+    padding-top: root.first ? 0px : 24px;
+    padding-bottom: 4px;
+    spacing: 10px;
+    Say {
+        text: root.name;
+        font-size: ExoLook.size * 1.1;
+        font-weight: 700;
+        horizontal-stretch: 1;
+        wrap: word-wrap;
+    }
+
+    @children
 }
 
 // One thing to set.

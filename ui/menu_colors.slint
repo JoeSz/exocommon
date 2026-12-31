@@ -1,0 +1,18 @@
+// The colours of ExoLook once more, for the menus. In a file of its own that imports nothing: the menus are a part of Slint's widgets here, and look.slint needs
+// those widgets. `MenuDress` (controls.slint) keeps them the same.
+export global ExoMenu {
+    in-out property <color> window: #ffffff;
+    in-out property <color> text: #1e2229;
+    in-out property <color> accent: #456da7;
+    in-out property <color> ink: #456da7;
+    in-out property <color> quiet: #6a6f78;
+    in-out property <color> raised: #e3e6ea;
+    in-out property <color> pointed: #d6dae0;
+    in-out property <color> bad: #b3261e;
+    in-out property <length> size: 14px;
+    // The name of an entry and its keys, out of its title: src/menus.rs. (Until `exo_dress` was called: the title as it is.)
+    pure callback name(string) -> string;
+    pure callback keys(string) -> string;
+    name(title) => { title }
+    keys(title) => { "" }
+}

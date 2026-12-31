@@ -1,6 +1,6 @@
-//! exocommon-sample [--ok] [--lang hu] [--skins FOLDER] [--dark | --light] [--pictures FOLDER] [--page KEY] [--shot FILE] [--system] [--cards] [--size 900x700] [--tray]
+//! exocommon-sample [--ok] [--lang hu] [--skins FOLDER] [--dark | --light] [--pictures FOLDER] [--page KEY] [--shot FILE] [--system] [--cards] [--size 900x700] [--tray] [--look FOLDER]
 //!
-//! With --pictures it plays through its pages without a screen and takes a picture of each.
+//! With --pictures it plays through its pages without a screen and takes a picture of each. With --look: of what the other windows have in common.
 
 mod everything;
 mod pictures;
@@ -17,6 +17,7 @@ use slint::ComponentHandle;
 slint::include_modules!();
 exocommon::settings_window!(SettingsWindow);
 exocommon::tray_icon!();
+exocommon::common_look!(LookWindow);
 
 const ICONS: [(&str, &str); 3] = [
     ("red", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#d9453d"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>"##),
@@ -47,7 +48,9 @@ fn list(all: &mut Settings, looks: &Looks) {
         .head(t(["Files", "Dateien", "Fájlok"]))
         .folder("folder", t(["Folder for pictures", "Ordner für Bilder", "Képek mappája"]), t(["Empty: beside the original.", "Leer: neben dem Original.", "Üresen: az eredeti mellé."]), "~/Pictures", "")
         .text("name", t(["Name of the copies", "Name der Kopien", "A másolatok neve"]), "", "{name}-copy", "")
-        .button("forget", t(["Last opened", "Zuletzt geöffnet", "Legutóbb megnyitott"]), "", t(["Forget all", "Alle vergessen", "Mind törlése"]));
+        .button("forget", t(["Last opened", "Zuletzt geöffnet", "Legutóbb megnyitott"]), "", t(["Forget all", "Alle vergessen", "Mind törlése"]))
+        // (Below, because the pictures know the places of the lines above.)
+        .tray_look(l, "auto", true).windows(l, true, true).letters(l, 14);
     looks.fill_page(all).before("skins").switch("clear", t(["Slightly transparent menus", "Leicht durchscheinende Menüs", "Kissé áttetsző menük"]), "", true);
     all.page("toolbar", t(["Toolbar", "Werkzeugleiste", "Eszköztár"]), "toolbar").own("toolbar").within(1).switch("names", t(["With names", "Mit Namen", "Nevekkel"]), t(["Between two things that the program draws itself.", "Zwischen zwei Dingen, die das Programm selbst zeichnet.", "Két saját rajzú dolog között."]), true).also(&[t(["Order of the buttons", "Reihenfolge der Knöpfe", "A gombok sorrendje"])]);
     all.page("keys", t(["Keys", "Tasten", "Billentyűk"]), "keys").switch("tray", t(["Icon in the tray", "Symbol neben der Uhr", "Ikon a tálcán"]), "", true).keys("shot", t(["Screenshot", "Bildschirmfoto", "Képernyőkép"]), "", "Ctrl+Print").keys("none", t(["Next picture", "Nächstes Bild", "Következő kép"]), "", "").own("keys").button("usual", t(["All keys as usual", "Alle Tasten wie üblich", "Minden billentyű a szokásos"]), "", t(["Reset", "Zurücksetzen", "Visszaállítás"]));
@@ -74,13 +77,14 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let has = |name: &str| arguments.iter().any(|one| one == name);
     let value = |name: &str| arguments.iter().position(|one| one == name).and_then(|at| arguments.get(at + 1)).cloned();
-    if value("--pictures").is_some() {
+    exocommon::own_menus();
+    if value("--pictures").is_some() || value("--look").is_some() {
         pictures::without_a_screen();
     }
     let language = value("--lang").unwrap_or_default();
-    let window = SettingsWindow::new().expect("no window possible");
+    let window = value("--look").is_none().then(|| SettingsWindow::new().expect("no window possible"));
     // (Not before the first window: Slint does not know the translations then.)
-    if language == "hu" {
+    if language == "hu" && window.is_some() {
         slint::select_bundled_translation("hu").expect("it is in the program");
     }
     // Without a skin: colours of its own as ExoAgent has them, or with --system those of the system, as the programs with Qt.
@@ -96,9 +100,17 @@ fn main() {
     if has("--cards") {
         looks.picture = Some((CardSize { width: 120, height: 72, around: true }, card));
     }
+    if let Some(folder) = value("--look") {
+        let window = LookWindow::new().expect("no window possible");
+        if language == "hu" {
+            slint::select_bundled_translation("hu").expect("it is in the program");
+        }
+        return pictures::look(&window, &looks, &PathBuf::from(folder));
+    }
     let looks = Rc::new(RefCell::new(looks));
     let mut all = if has("--ok") { Settings::with_ok(&language) } else { Settings::new(&language) };
     list(&mut all, &looks.borrow());
+    let window = window.expect("only --look goes without it");
     // (A real program would ask the system.)
     let system_dark = true;
     let paint = {

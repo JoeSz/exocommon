@@ -83,6 +83,26 @@ pub(crate) const TRAY: [[&str; 3]; 4] = [
     ["Off: it ends with its window.", "Aus: Es endet mit seinem Fenster.", "Kikapcsolva az ablakkal együtt kilép."],
 ];
 
+pub(crate) const TRAY_LOOK: [[&str; 3]; 2] = [
+    ["Look of the icon beside the clock", "Aussehen des Symbols neben der Uhr", "Az óra melletti ikon kinézete"],
+    ["Light or dark by hand: if the panel has other colours than the rest of the system.", "Hell oder dunkel von Hand: wenn die Leiste andere Farben hat als der Rest des Systems.", "Kézzel akkor kell választani, ha a panel színe más, mint a rendszer többi részéé."],
+];
+pub(crate) const TRAY_LOOKS: [[&str; 3]; 4] = [
+    ["One colour, like the system", "Einfarbig, wie das System", "Egyszínű, a rendszerhez igazodva"],
+    ["One colour, light", "Einfarbig, hell", "Egyszínű, világos"],
+    ["One colour, dark", "Einfarbig, dunkel", "Egyszínű, sötét"],
+    ["Coloured", "Farbig", "Színes"],
+];
+pub(crate) const LETTERS: [[&str; 3]; 2] = [
+    ["Letters", "Schrift", "Betűk"],
+    ["Texts, buttons and menus.", "Texte, Knöpfe und Menüs.", "Szövegek, gombok és menük."],
+];
+pub(crate) const WINDOWS: [[&str; 3]; 3] = [
+    ["Several windows at once", "Mehrere Fenster gleichzeitig", "Több ablak egyszerre"],
+    ["Off: a new start opens in the window that is there.", "Aus: Ein neuer Start öffnet sich im vorhandenen Fenster.", "Kikapcsolva az új indítás a meglévő ablakban nyílik meg."],
+    ["With the icon beside the clock there is always one window: it comes up from there.", "Mit dem Symbol neben der Uhr gibt es immer ein Fenster: Es kommt von dort hervor.", "Az óra melletti ikonnal mindig egy ablak van: onnan jön elő."],
+];
+
 /// Of the page about the looks.
 pub(crate) const GENERAL: [&str; 3] = ["General", "Allgemein", "Általános"];
 pub(crate) const SCHEME: [&str; 3] = ["Light or dark", "Hell oder dunkel", "Világos vagy sötét"];

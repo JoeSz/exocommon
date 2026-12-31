@@ -8,3 +8,57 @@ msgstr "A gombok sorrendje"
 
 msgid "Size"
 msgstr "Méret"
+
+msgid "3 pictures are in the bin"
+msgstr "3 kép a Kukába került"
+
+msgid "File"
+msgstr "Fájl"
+
+msgid "Open…"
+msgstr "Megnyitás…"
+
+msgid "Save"
+msgstr "Mentés"
+
+msgid "View"
+msgstr "Nézet"
+
+msgid "Always on top"
+msgstr "Mindig felül"
+
+msgid "Open"
+msgstr "Megnyitás"
+
+msgid "Large preview"
+msgstr "Nagy előnézet"
+
+msgid "Copy to a folder…"
+msgstr "Másolás mappába…"
+
+msgid "Stars and marks"
+msgstr "Csillag és jelölés"
+
+msgid "Undo"
+msgstr "Visszavonás"
+
+msgid "Move to the bin"
+msgstr "A Kukába"
+
+msgid "The name of a part"
+msgstr "Egy rész címe"
+
+msgid "Texts, buttons and menus have one size."
+msgstr "A szövegek, gombok és menük egyforma méretűek."
+
+msgid "What only stands beside it is a little smaller."
+msgstr "A mellékes szöveg egy kicsit kisebb."
+
+msgid "Cancel"
+msgstr "Mégse"
+
+msgid "Delete"
+msgstr "Törlés"
+
+msgid "Close"
+msgstr "Bezárás"

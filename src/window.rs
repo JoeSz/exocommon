@@ -24,6 +24,31 @@ macro_rules! __exo_keep {
     ($old:ident, $new:ident, $($list:ident),*) => { $(if $old.$list.iter().eq($new.$list.iter()) { $new.$list = $old.$list.clone(); })* };
 }
 
+/// The common look for the other windows of a program: `exocommon::common_look!(MainWindow, AboutWindow);` stands beside `slint::include_modules!()`.
+/// Its .slint file exports `Exo` and `ExoMenu`, and each window with menus has a `MenuDress { }` in it. After that each of them has `exo_dress(&colors, letters)`; to call at the start and whenever the user has changed something. Its menus, and everything
+/// from `controls.slint`, follow it.
+#[macro_export]
+macro_rules! common_look {
+    ($($window:ident),+ $(,)?) => {
+        pub trait ExoDress {
+            /// `colors`: those of [`Looks::colors`]($crate::Looks::colors). `letters`: the setting of this name.
+            fn exo_dress(&self, colors: &$crate::skin::Colors, letters: i32);
+        }
+        $(impl ExoDress for $window {
+            fn exo_dress(&self, colors: &$crate::skin::Colors, letters: i32) {
+                use ::slint::ComponentHandle;
+                let color = |value: Option<$crate::skin::Rgb>| value.map_or(::slint::Color::from_argb_u8(0, 0, 0, 0), |one| ::slint::Color::from_rgb_u8(one.0[0], one.0[1], one.0[2]));
+                let exo = self.global::<Exo>();
+                exo.set_colors(ExoColors { window: color(colors.window), text: color(colors.text), side: color(colors.alternate()), accent: color(colors.accent) });
+                exo.set_size(letters as f32);
+                let menu = self.global::<ExoMenu>();
+                menu.on_name(|title| $crate::menus::entry(&title).0.into());
+                menu.on_keys(|title| $crate::menus::entry(&title).1.into());
+            }
+        })+
+    };
+}
+
 /// Makes `ExoSettings` for a window that has a `SettingsFrame` in it. It stands where `slint::include_modules!()` stands, and the .slint file of the program has
 /// to say `export { Exo }`.
 ///
@@ -158,6 +183,14 @@ macro_rules! settings_window {
                 let Some(window) = self.window.upgrade() else { return };
                 let color = |value: Option<$crate::skin::Rgb>| value.map_or(::slint::Color::from_argb_u8(0, 0, 0, 0), |one| ::slint::Color::from_rgb_u8(one.0[0], one.0[1], one.0[2]));
                 window.global::<Exo>().set_colors(ExoColors { window: color(colors.window), text: color(colors.text), side: color(colors.alternate()), accent: color(colors.accent) });
+            }
+
+            /// How large the letters of the window are.
+            pub fn letters(&self, size: i32) {
+                use ::slint::ComponentHandle;
+                if let Some(window) = self.window.upgrade() {
+                    window.global::<Exo>().set_size(size as f32);
+                }
             }
 
             fn after(&self, events: Vec<$crate::Event>) {

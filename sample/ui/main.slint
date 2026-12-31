@@ -1,7 +1,10 @@
 import { SettingsFrame, Exo, Head, Setting, Pills, Scroll, Lines } from "@exo/settings.slint";
 
+import { ExoLook, Button, MenuDress, Toast, Say, Note } from "@exo/settings.slint";
+import { ExoMenuIcons } from "@exo/menu_icons.slint";
+import { ExoMenu } from "@exo/menu_colors.slint";
 import { ExoTray } from "@exo/tray.slint";
-export { Exo, ExoTray }
+export { Exo, ExoMenu, ExoTray }
 
 // (Programs have a global of this name already: it must not get in the way.)
 export global Look {
@@ -65,6 +68,150 @@ export component SettingsWindow inherits Window {
         if Exo.own == "toolbar": Bar { }
         if Exo.own == "keys": Keys {
             height: frame.rest;
+        }
+    }
+}
+
+// What the other windows of a program have in common: letters, menus, buttons, a short message.
+export component LookWindow inherits Window {
+    title: Look.name;
+    preferred-width: 860px;
+    preferred-height: 560px;
+    background: ExoLook.window;
+    in-out property <bool> stays: true;
+    in property <string> message: @tr("3 pictures are in the bin");
+    in-out property <string> chosen;
+    callback pressed(string);
+    pressed(what) => {
+        root.chosen = what;
+    }
+    MenuDress { }
+    public function open-menu(x: length, y: length) {
+        menu.show({ x: x, y: y });
+    }
+    MenuBar {
+        Menu {
+            title: @tr("File");
+            MenuItem {
+                title: @tr("Open…");
+                icon: ExoMenuIcons.folder;
+                shortcut: @keys(Control + O);
+                activated => {
+                    root.pressed("open");
+                }
+            }
+            MenuItem {
+                title: @tr("Save");
+                icon: ExoMenuIcons.save;
+                shortcut: @keys(Control + S);
+                enabled: false;
+            }
+        }
+        Menu {
+            title: @tr("View");
+            MenuItem {
+                title: @tr("Always on top");
+                checkable: true;
+                checked: root.stays;
+                activated => {
+                    root.stays = !root.stays;
+                }
+            }
+        }
+    }
+    menu := ContextMenuArea {
+        enabled: false;
+        Menu {
+            MenuItem {
+                title: @tr("Open") + "\u{9}Enter";
+                icon: ExoMenuIcons.open;
+                activated => {
+                    root.pressed("open");
+                }
+            }
+            MenuItem {
+                title: @tr("Large preview") + "\u{9}F3";
+                icon: ExoMenuIcons.view;
+                activated => {
+                    root.pressed("preview");
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Copy to a folder…") + "\u{9}F5";
+                icon: ExoMenuIcons.copy;
+            }
+            Menu {
+                title: @tr("Stars and marks");
+                icon: ExoMenuIcons.star;
+                MenuItem {
+                    title: "★★★";
+                }
+            }
+            MenuItem {
+                title: @tr("Always on top");
+                checkable: true;
+                checked: root.stays;
+            }
+            MenuItem {
+                title: @tr("Undo") + "\u{9}Ctrl+Z";
+                icon: ExoMenuIcons.undo;
+                enabled: false;
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Move to the bin") + "\u{9}Del";
+                icon: ExoMenuIcons.delete;
+                activated => {
+                    root.pressed("bin");
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        padding: 22px;
+        spacing: 12px;
+        alignment: start;
+        Say {
+            text: @tr("The name of a part");
+            font-size: ExoLook.large;
+            font-weight: 600;
+        }
+        Say {
+            text: @tr("Texts, buttons and menus have one size.");
+        }
+        Say {
+            text: @tr("What only stands beside it is a little smaller.");
+            font-size: ExoLook.small;
+            color: ExoLook.quiet;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Button {
+                text: @tr("Save");
+                primary: true;
+            }
+            Button {
+                text: @tr("Cancel");
+            }
+            Button {
+                text: @tr("Delete");
+                bad: true;
+            }
+        }
+    }
+    if root.message != "": Toast {
+        y: parent.height - self.height - 24px;
+        room: root.width - 40px;
+        text: root.message;
+        action: @tr("Undo");
+        close-name: @tr("Close");
+        done => {
+            root.pressed("undo");
+        }
+        gone => {
+            root.pressed("gone");
         }
     }
 }

@@ -157,6 +157,46 @@ Ha az egér egy szöveg nélküli ikonon áll, mellette megjelenik a neve. A cso
 
 Minden skin ennek a csomagnak a `skins/` mappájában van, az összes programé együtt; egyik program sem tart belőle másolatot. Új skin vagy új ikon ide kerül. A kész programhoz: `bash ../exocommon/tools/pack-skins.sh MAPPA` (az a mappa, amelyben a program van).
 
+## A többi ablak kinézete
+
+A betűk, a menük, a gombok és a rövid üzenetek minden programban egyformák.
+
+```rust
+// build.rs: a saját mappák elé
+.with_include_paths(exocommon_build::menus())
+
+// main.rs
+exocommon::common_look!(MainWindow, AboutWindow);
+fn main() {
+    exocommon::own_menus();                                              // Windows: különben a rendszer rajzolja a menüket
+    …
+    window.exo_dress(&looks.colors(system_dark), own.letters);           // induláskor és minden változás után
+    settings.letters(own.letters);                                       // a beállítások ablaka
+}
+
+all.common("general").letters(language, own.letters);                    // "letters": 10 és 24 között, alapból 14
+```
+
+```slint
+import { Exo, ExoLook, Button, MenuDress, Toast } from "@exo/settings.slint";
+import { ExoMenuIcons } from "@exo/menu_icons.slint";
+import { ExoMenu } from "@exo/menu_colors.slint";
+export { Exo, ExoMenu }
+
+export component MainWindow inherits Window {
+    MenuDress { }
+    …
+}
+
+MenuItem { title: @tr("Copy"); icon: ExoMenuIcons.copy; shortcut: @keys(Control + C); }        // in the MenuBar
+MenuItem { title: @tr("Move to the bin") + "\u{9}Del"; icon: ExoMenuIcons.delete; }                // in a ContextMenuArea
+```
+
+- **Betűk:** három méret: `ExoLook.size`, a mellékes szöveghez `ExoLook.small`, egy rész címéhez `ExoLook.large`. Mind a beállítást követi.
+- **Menük:** a `MenuBar` és a `ContextMenuArea` marad, ahogy meg van írva, csak a kinézete más. A billentyűknek saját oszlopa van: a felső menüsorban a `shortcut`-ból (a menüpont onnantól figyeli is, ezért amelyik program maga is figyeli, ne tegye kétszer), minden más menüben a címből, tabulátor után (`"\u{9}F3"`) vagy a végén zárójelben („Másolás (Ctrl+C)”). A skinek ikonjai megtartják a színüket.
+- **Gombok:** kék (`primary`) csak a fontos gomb, `bad` az, amelyik elvesz valamit.
+- **`Toast`:** rövid üzenet az alsó szélen, akár „Visszavonás” gombbal. A helyét a program adja meg, és néhány másodperc múlva ő veszi el.
+
 ## Az ikon az óra mellett
 
 Minden programban ugyanaz, és az asztal rajzolja, mint a többi menüjét: fent, ami az adott programhoz illik, alatta egy vonal után „Ablak megnyitása” és „Kilépés”.
@@ -169,7 +209,10 @@ slint = { version = "1.19", features = [ …, "system-tray"] }
 // A .slint fájlban: import { ExoTray } from "@exo/tray.slint"; export { ExoTray }
 exocommon::tray_icon!();
 
-all.common("general").tray(language, own.tray, Some(own.stays));       // mindkét kapcsoló: "tray" és "tray-stays"; alapból mindkettő be van kapcsolva
+all.common("general").tray(language, own.tray, Some(own.stays));       // mindkét kapcsoló: "tray" és "tray-stays"; alapból mindkettő be van kapcsolva (`tray_usually`: alapból ki)
+    .tray_look(language, &own.tray_look, own.tray)                     // "tray-look": az exocommon::tray::LOOKS egyike
+    .windows(language, own.windows, own.tray);                         // "windows": több ablak egyszerre; az ikonnal egy van, az jön elő onnan
+let svg = exocommon::tray::dressed(&own.tray_look, system_dark, exocommon::tray::VIEWER, COLOURED);   // egyszínű vonalak vagy a színes ikon
 let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
 icon.show(own.tray, picture)?;                                         // minden változás után újra; az exocommon::tray::dotted(svg, Some(szín)) pöttyöt tesz rá
 icon.entries(vec![Entry::new("", "2 dolgozik"), Entry::new("new", "Új beszélgetés")]);   // kulcs nélkül csak szöveg

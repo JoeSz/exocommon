@@ -39,6 +39,26 @@ pub struct Submenu {
     pub entries: Vec<Entry>,
 }
 
+/// How the icon can look: in one colour as the system has it, light, dark, or as the program itself. (For the settings file; the list is `Maker::tray_look`.)
+pub const LOOKS: [&str; 4] = ["auto", "light", "dark", "colour"];
+
+/// The icons in one colour; `lined` gives them theirs.
+pub const VIEWER: &str = include_str!("../ui/icons/clock-viewer.svg");
+pub const BROWSER: &str = include_str!("../ui/icons/clock-browser.svg");
+pub const MOTION: &str = include_str!("../ui/icons/clock-motion.svg");
+
+/// The picture for the place beside the clock: the lines in light or dark, or the coloured one. `dark`: whether the system is dark now.
+pub fn dressed(look: &str, dark: bool, line: &str, coloured: &str) -> String {
+    let ink = match look {
+        "colour" => return coloured.to_owned(),
+        "light" => "#f2f2f2",
+        "dark" => "#2b2e33",
+        _ if dark => "#f2f2f2",
+        _ => "#2b2e33",
+    };
+    line.replace("#444444", ink)
+}
+
 /// The icon of the program with a dot at its corner: something goes on, somebody waits.
 pub fn dotted(svg: &str, dot: Option<Rgb>) -> String {
     let Some(dot) = dot else { return svg.to_owned() };
@@ -190,6 +210,16 @@ mod tests {
         assert_eq!(Entry::new("a", "Two\n lines").name, "Two lines");
         let long = Entry::new("a", "x".repeat(200)).name;
         assert!(long.chars().count() < 61 && long.ends_with('…'));
+    }
+
+    #[test]
+    fn in_one_colour() {
+        for line in [VIEWER, BROWSER, MOTION] {
+            assert!(line.contains("#444444"));
+            assert!(dressed("auto", true, line, "own").contains("#f2f2f2") && dressed("auto", false, line, "own").contains("#2b2e33"));
+            assert!(dressed("light", false, line, "own").contains("#f2f2f2") && dressed("dark", true, line, "own").contains("#2b2e33"));
+            assert_eq!(dressed("colour", true, line, "own"), "own");
+        }
     }
 
     #[test]

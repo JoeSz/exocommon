@@ -1048,12 +1048,37 @@ impl<'a> Maker<'a> {
     /// The two switches about the icon beside the clock, called the same in all programs: "tray", and "tray-stays" (the program stays there when its window is
     /// closed; None: this program has no such choice).
     pub fn tray(self, language: usize, on: bool, stays: Option<bool>) -> Self {
+        self.tray_usually(language, on, stays, true)
+    }
+
+    /// The same for a program that has the icon only if the user wants it (`usual` false).
+    pub fn tray_usually(self, language: usize, on: bool, stays: Option<bool>, usual: bool) -> Self {
         let [name, what, stays_name, stays_what] = words::TRAY.map(|texts| texts[language]);
-        let this = self.switch("tray", name, what, on).usual(true);
+        let this = self.switch("tray", name, what, on).usual(usual);
         match stays {
             Some(stays) => this.switch("tray-stays", stays_name, stays_what, stays).usual(true).enabled(on),
             None => this,
         }
+    }
+
+    /// "tray-look": how the icon there looks, one of [`crate::tray::LOOKS`] by its place.
+    pub fn tray_look(self, language: usize, look: &str, tray: bool) -> Self {
+        let [name, what] = words::TRAY_LOOK.map(|texts| texts[language]);
+        let at = crate::tray::LOOKS.iter().position(|one| *one == look).unwrap_or(0);
+        self.list("tray-look", name, what, &words::TRAY_LOOKS.map(|texts| texts[language]), at).usual(0usize).enabled(tray)
+    }
+
+    /// "windows": whether the program may have several windows at once. With the icon beside the clock it has one, which comes up from there: then there is
+    /// nothing to choose, and what was chosen stays for later.
+    pub fn windows(self, language: usize, several: bool, tray: bool) -> Self {
+        let [name, off, one] = words::WINDOWS.map(|texts| texts[language]);
+        self.switch("windows", name, if tray { one } else { off }, several && !tray).usual(!tray).enabled(!tray)
+    }
+
+    /// "letters": the size of the texts, from which all other sizes follow (`ExoLook` in look.slint).
+    pub fn letters(self, language: usize, size: i32) -> Self {
+        let [name, what] = words::LETTERS.map(|texts| texts[language]);
+        self.number("letters", name, what, crate::LETTERS, size.clamp(*crate::LETTERS.start(), *crate::LETTERS.end())).unit("px").usual(crate::USUAL_LETTERS)
     }
 
     fn names(mut self, names: &[impl AsRef<str>]) -> Self {

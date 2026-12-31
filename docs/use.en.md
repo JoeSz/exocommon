@@ -157,6 +157,46 @@ While the mouse stands on an icon without a text, its name is shown beside it. T
 
 All skins are in `skins/` of this package, for all programs together; no program keeps a copy. A new skin or a new icon is put in here. For a finished program: `bash ../exocommon/tools/pack-skins.sh FOLDER` (the folder in which the program is).
 
+## The look of the other windows
+
+Letters, menus, buttons and short messages are the same in all programs.
+
+```rust
+// build.rs: before folders of the program's own
+.with_include_paths(exocommon_build::menus())
+
+// main.rs
+exocommon::common_look!(MainWindow, AboutWindow);
+fn main() {
+    exocommon::own_menus();                                              // Windows: otherwise the system draws the menus
+    …
+    window.exo_dress(&looks.colors(system_dark), own.letters);           // at the start, and after every change
+    settings.letters(own.letters);                                       // the settings window
+}
+
+all.common("general").letters(language, own.letters);                    // "letters": 10 to 24, usually 14
+```
+
+```slint
+import { Exo, ExoLook, Button, MenuDress, Toast } from "@exo/settings.slint";
+import { ExoMenuIcons } from "@exo/menu_icons.slint";
+import { ExoMenu } from "@exo/menu_colors.slint";
+export { Exo, ExoMenu }
+
+export component MainWindow inherits Window {
+    MenuDress { }
+    …
+}
+
+MenuItem { title: @tr("Copy"); icon: ExoMenuIcons.copy; shortcut: @keys(Control + C); }        // in the MenuBar
+MenuItem { title: @tr("Move to the bin") + "\u{9}Del"; icon: ExoMenuIcons.delete; }                // in a ContextMenuArea
+```
+
+- **Letters:** three sizes: `ExoLook.size`, `ExoLook.small` for what stands beside it, `ExoLook.large` for the name of a part. They all follow the setting.
+- **Menus:** `MenuBar` and `ContextMenuArea` stay as they are written; they only look different. The keys have a column of their own: in the menu bar from `shortcut` (the entry then hears them, too, so a program that looks for them itself must not do it twice), in all other menus from the title, behind a tab (`"\u{9}F3"`) or in brackets at its end ("Copy (Ctrl+C)"). Icons of a skin keep their colours.
+- **Buttons:** blue (`primary`) only for the one that matters, `bad` for what takes something away.
+- **`Toast`:** a short message at the lower edge, perhaps with "Undo". The program places it, and takes it away after a few seconds.
+
 ## The icon beside the clock
 
 The same in all programs, and drawn by the desktop as its other menus: first what fits the program, below a line "Open the window" and "Quit".
@@ -169,7 +209,10 @@ slint = { version = "1.19", features = [ …, "system-tray"] }
 // In the .slint file: import { ExoTray } from "@exo/tray.slint"; export { ExoTray }
 exocommon::tray_icon!();
 
-all.common("general").tray(language, own.tray, Some(own.stays));       // both switches, "tray" and "tray-stays"; both on is the usual value
+all.common("general").tray(language, own.tray, Some(own.stays));       // both switches, "tray" and "tray-stays"; both on is the usual value (`tray_usually` for off)
+    .tray_look(language, &own.tray_look, own.tray)                     // "tray-look": one of exocommon::tray::LOOKS
+    .windows(language, own.windows, own.tray);                         // "windows": several at once; with the icon there is one, which comes up from there
+let svg = exocommon::tray::dressed(&own.tray_look, system_dark, exocommon::tray::VIEWER, COLOURED);   // lines in one colour, or the coloured icon
 let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
 icon.show(own.tray, picture)?;                                         // again after every change; exocommon::tray::dotted(svg, Some(colour)) puts a dot on it
 icon.entries(vec![Entry::new("", "2 at work"), Entry::new("new", "New chat")]);   // without a key: only a text

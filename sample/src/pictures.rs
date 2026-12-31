@@ -9,7 +9,7 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, PlatformError};
 
-use crate::{ExoSettings, SettingsWindow};
+use crate::{ExoDress, ExoSettings, LookWindow, SettingsWindow};
 
 struct Unseen(Rc<MinimalSoftwareWindow>);
 
@@ -30,12 +30,37 @@ fn wait(milliseconds: u64) {
     }
 }
 
-pub fn write(window: &SettingsWindow, file: &Path) {
+pub fn write<T: ComponentHandle>(window: &T, file: &Path) {
     let shot = window.window().take_snapshot().expect("a picture of the window");
     let mut encoder = png::Encoder::new(std::fs::File::create(file).expect("the file"), shot.width(), shot.height());
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.write_header().and_then(|mut writer| writer.write_image_data(shot.as_bytes())).expect("the picture");
+}
+
+/// The letters, a menu, the buttons and a message, in the usual size and a large one; an entry of the menu is chosen with the mouse.
+pub fn look(window: &LookWindow, looks: &exocommon::Looks, folder: &Path) {
+    std::fs::create_dir_all(folder).expect("the folder for the pictures");
+    window.window().set_size(PhysicalSize::new(860, 560));
+    window.show().expect("no window possible");
+    let send = |event: WindowEvent| window.window().dispatch_event(event);
+    for (dark, letters) in [(true, 14), (false, 14), (true, 18)] {
+        window.exo_dress(&looks.colors(dark), letters);
+        window.invoke_open_menu(380.0, 60.0);
+        wait(100);
+        // (The first entry: below the menu bar, 5 px of the frame, and half a row.)
+        let size = letters as f32;
+        let position = LogicalPosition::new(450.0, 60.0 + size * 1.21 + 10.0 + 5.0 + size);
+        send(WindowEvent::PointerMoved { position });
+        wait(400);
+        write(window, &folder.join(format!("look-{}-{letters}.png", if dark { "dark" } else { "light" })));
+        window.set_chosen("".into());
+        send(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+        send(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+        wait(100);
+        println!("chosen in the menu: {}", window.get_chosen());
+        assert_eq!(window.get_chosen(), "open");
+    }
 }
 
 pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {
