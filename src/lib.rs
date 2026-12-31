@@ -14,6 +14,7 @@ pub mod measures;
 pub mod menus;
 pub mod near;
 mod panel;
+pub mod place;
 pub mod settings;
 pub mod skin;
 pub mod tray;

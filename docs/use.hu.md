@@ -241,6 +241,10 @@ Card { name: "…"; presses: true; chosen: …; clicked => { … } /* amit a pro
 
 A panel és a kártya tartalma a program dolga. `coloured`: egy skin ikonja, a saját színeiben. `opened`: dupla kattintás. A jobb gomb menüjéhez egy `ContextMenuArea` kerül köré.
 
+## Hol vannak a beállítások
+
+A program mellett, mindegyiknél egyformán: `exocommon::place::choose`, lásd [new-in-0.6.2.md](new-in-0.6.2.md).
+
 ## Kinézet próbája fordítás nélkül
 
 ```bash
