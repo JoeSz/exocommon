@@ -132,7 +132,7 @@ export component Ways inherits VerticalLayout {
 
     opacity: root.enabled ? 1 : 0.5;
     for name[at] in root.names: Rectangle {
-        border-radius: 7px;
+        border-radius: ExoLook.box-round;
         background: area.has-hover ? ExoLook.well : transparent;
         border-width: area.focused ? 2px : 0px;
         border-color: ExoLook.accent;
@@ -186,7 +186,7 @@ export component Ways inherits VerticalLayout {
 component OrderRow inherits Rectangle {
     in property <ExoEntry> entry;
     in property <bool> chosen;
-    border-radius: 6px;
+    border-radius: ExoLook.round;
     border-width: root.chosen ? 1px : 0px;
     border-color: ExoLook.accent;
     background: ExoLook.well;
@@ -460,7 +460,7 @@ export component ColorField inherits HorizontalLayout {
         Rectangle {
             width: 38px;
             height: ExoLook.high - 4px;
-            border-radius: 6px;
+            border-radius: ExoLook.round;
             background: root.line.color;
             border-width: picker.is-open || area.focused ? 2px : 1px;
             border-color: picker.is-open || area.focused || area.has-hover ? ExoLook.accent : ExoLook.pointed;

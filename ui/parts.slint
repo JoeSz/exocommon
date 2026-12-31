@@ -1,0 +1,266 @@
+// The parts of which the programs make their own windows: the buttons of a toolbar, tabs, the rows of a list, panels and cards. How large, how round and how strong
+// they are stands in skins/look.toml, so no program has numbers of its own for it. What is in them stays with the program.
+
+import { Exo, ExoLook } from "look.slint";
+import { Cross, Note, Press, Say } from "controls.slint";
+
+// A picture in the colour of the text, or in its own colours (that of a skin).
+component Sign inherits Image {
+    in property <bool> coloured;
+    in property <length> side;
+    width: root.side;
+    height: root.side;
+    image-fit: contain;
+    colorize: root.coloured ? transparent : ExoLook.text;
+    accessible-role: none;
+}
+
+// A button of a toolbar: only an icon; its name is shown while the mouse is on it. `chosen`: what it stands for is on, or open.
+export component ToolButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> coloured;
+    in property <string> name;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // A small number, or a dot: something is new behind it.
+    in property <string> badge;
+    callback clicked();
+    width: ExoLook.size * Exo.measures.bar-row;
+    height: self.width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Exo.measures.bar-round;
+    border-width: press.focused ? 2px : 0px;
+    border-color: ExoLook.accent;
+    background: root.chosen ? ExoLook.text.mix(ExoLook.window, Exo.measures.bar-chosen / 100) : press.has-hover ? ExoLook.text.mix(ExoLook.window, Exo.measures.bar-pointed / 100) : transparent;
+    opacity: root.enabled ? 1 : 0.35;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        press.clicked();
+    }
+    Sign {
+        side: ExoLook.size * Exo.measures.bar-icon;
+        source: root.icon;
+        coloured: root.coloured;
+    }
+    if root.badge != "": Rectangle {
+        x: parent.width - self.width;
+        y: 0px;
+        width: max(self.height, number.preferred-width + 7px);
+        height: ExoLook.size * 0.95;
+        border-radius: self.height / 2;
+        background: ExoLook.accent;
+        number := Text {
+            text: root.badge;
+            color: ExoLook.on-accent;
+            font-size: ExoLook.size * 0.68;
+            font-family: ExoLook.font;
+        }
+    }
+    press := Press {
+        enabled: root.enabled;
+        tip: root.name;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The buttons side by side, with the room between them that all toolbars have.
+export component ToolBar inherits HorizontalLayout {
+    spacing: Exo.measures.bar-gap;
+    alignment: start;
+    @children
+}
+
+// One of several things that are open. It stands on a line, so only its upper corners are round.
+export component TabButton inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    in property <bool> coloured;
+    in property <bool> chosen;
+    // Not saved yet: a dot before its name.
+    in property <bool> unsaved;
+    // The name of the cross that closes it. Empty: it cannot be closed.
+    in property <string> close-name;
+    callback clicked();
+    callback closed();
+    height: root.letters * Exo.measures.tab-row;
+    max-width: 260px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-top-left-radius: Exo.measures.tab-round;
+    border-top-right-radius: Exo.measures.tab-round;
+    background: root.chosen ? ExoLook.text.mix(ExoLook.window, Exo.measures.tab-chosen / 100) : press.has-hover ? ExoLook.text.mix(ExoLook.window, Exo.measures.tab-pointed / 100) : transparent;
+    property <length> letters: ExoLook.size + Exo.measures.tab-letters;
+    accessible-role: tab;
+    accessible-label: root.title;
+    accessible-item-selected: root.chosen;
+    accessible-action-default => {
+        press.clicked();
+    }
+    press := Press {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: root.close-name != "" ? 3px : 10px;
+        spacing: 7px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Sign {
+                side: root.letters * 1.15;
+                source: root.icon;
+                coloured: root.coloured;
+            }
+        }
+        if root.unsaved: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: ExoLook.ink;
+            }
+        }
+        Say {
+            text: root.title;
+            font-size: root.letters;
+            color: root.chosen ? ExoLook.text : ExoLook.quiet;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.close-name != "": VerticalLayout {
+            alignment: center;
+            Cross {
+                width: root.letters * 1.6;
+                height: self.width;
+                name: root.close-name;
+                ink: ExoLook.quiet;
+                clicked => {
+                    root.closed();
+                }
+            }
+        }
+    }
+    if press.focused: Rectangle {
+        border-width: 2px;
+        border-color: ExoLook.accent;
+        border-radius: Exo.measures.tab-round;
+    }
+}
+
+// A row of a list: a folder, a file, a conversation. What is placed into it stands at its right.
+export component ListRow inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    in property <bool> coloured;
+    // Beside the title, quiet: a size, a date.
+    in property <string> note;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // How deep it stands in a tree.
+    in property <int> deep;
+    callback clicked();
+    callback opened();
+    out property <bool> has-hover: area.has-hover;
+    property <length> letters: ExoLook.size + Exo.measures.row-letters;
+    min-height: root.letters * Exo.measures.row-row;
+    max-height: self.min-height;
+    border-radius: Exo.measures.row-round;
+    background: root.chosen ? ExoLook.text.mix(ExoLook.window, Exo.measures.row-chosen / 100) : area.has-hover ? ExoLook.text.mix(ExoLook.window, Exo.measures.row-pointed / 100) : transparent;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: list-item;
+    accessible-label: root.note != "" ? root.title + ", " + root.note : root.title;
+    accessible-enabled: root.enabled;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.chosen;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        double-clicked => {
+            root.opened();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 9px + root.deep * Exo.measures.row-deeper;
+        padding-right: 9px;
+        spacing: 9px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Sign {
+                side: root.letters * 1.2;
+                source: root.icon;
+                coloured: root.coloured;
+            }
+        }
+        Say {
+            text: root.title;
+            font-size: root.letters;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.note != "": Note {
+            text: root.note;
+            wrap: no-wrap;
+        }
+        @children
+    }
+}
+
+// A part of the window at its side, a little different from the window.
+export component Panel inherits Rectangle {
+    background: ExoLook.text.mix(ExoLook.window, Exo.measures.panel-strength / 100);
+    border-radius: Exo.measures.panel-round;
+    clip: true;
+    VerticalLayout {
+        padding: Exo.measures.panel-padding;
+        @children
+    }
+}
+
+// Something that belongs together: a model, a picture, a conversation. `presses`: all of it can be clicked. The shadow lies outside of it: around several cards there
+// has to be some room.
+export component Card inherits Rectangle {
+    in property <bool> chosen;
+    in property <bool> presses;
+    in property <string> name;
+    callback clicked();
+    background: area.has-hover ? ExoLook.text.mix(ExoLook.window, (Exo.measures.card-strength + 3) / 100) : ExoLook.text.mix(ExoLook.window, Exo.measures.card-strength / 100);
+    border-radius: Exo.measures.card-round;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? ExoLook.accent : ExoLook.text.mix(ExoLook.window, Exo.measures.card-edge / 100);
+    drop-shadow-blur: Exo.measures.card-shadow-blur;
+    drop-shadow-offset-x: Exo.measures.card-shadow-right;
+    drop-shadow-offset-y: Exo.measures.card-shadow-down;
+    drop-shadow-color: #000000.with-alpha((ExoLook.dark ? Exo.measures.card-shadow-dark : Exo.measures.card-shadow-light) / 100);
+    accessible-role: groupbox;
+    accessible-label: root.name;
+    accessible-action-default => {
+        root.clicked();
+    }
+    area := TouchArea {
+        enabled: root.presses;
+        mouse-cursor: root.presses ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding: Exo.measures.card-padding;
+        @children
+    }
+}

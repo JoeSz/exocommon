@@ -41,7 +41,9 @@ macro_rules! common_look {
                 let exo = self.global::<Exo>();
                 exo.set_colors(ExoColors { window: color(colors.window), text: color(colors.text), side: color(colors.alternate()), accent: color(colors.accent) });
                 exo.set_size(letters as f32);
+                exo.set_measures($crate::__exo_measures!());
                 let menu = self.global::<ExoMenu>();
+                menu.set_measures($crate::__exo_measures!());
                 menu.on_name(|title| $crate::menus::entry(&title).0.into());
                 menu.on_keys(|title| $crate::menus::entry(&title).1.into());
             }
@@ -79,6 +81,7 @@ macro_rules! settings_window {
                 use ::slint::ComponentHandle;
                 let this = ExoSettings { window: window.as_weak(), state: ::std::rc::Rc::new(::std::cell::RefCell::new(settings)), lines: Default::default(), pages: Default::default(), tell: ::std::rc::Rc::new(tell) };
                 let exo = window.global::<Exo>();
+                exo.set_measures($crate::__exo_measures!());
                 exo.set_lines(this.lines[0].clone().into());
                 exo.set_more(this.lines[1].clone().into());
                 exo.set_pages(this.pages.clone().into());
@@ -182,6 +185,7 @@ macro_rules! settings_window {
                 use ::slint::ComponentHandle;
                 let Some(window) = self.window.upgrade() else { return };
                 let color = |value: Option<$crate::skin::Rgb>| value.map_or(::slint::Color::from_argb_u8(0, 0, 0, 0), |one| ::slint::Color::from_rgb_u8(one.0[0], one.0[1], one.0[2]));
+                window.global::<Exo>().set_measures($crate::__exo_measures!());
                 window.global::<Exo>().set_colors(ExoColors { window: color(colors.window), text: color(colors.text), side: color(colors.alternate()), accent: color(colors.accent) });
             }
 

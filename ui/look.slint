@@ -2,6 +2,7 @@
 // The program fills `Exo` through src/window.rs; nothing here has to be bound by hand.
 
 import { Palette } from "std-widgets.slint";
+import { ExoMeasures, ExoMenu } from "menu_colors.slint";
 
 // The colours of a skin; a transparent one: as the system has it.
 export struct ExoColors {
@@ -187,6 +188,7 @@ export global Exo {
     // With "Cancel" and "OK" below; otherwise everything counts at once.
     in property <bool> asks;
     in-out property <length> size: 14px;
+    in property <ExoMeasures> measures: ExoMenu.measures;
     in-out property <string> mono: "monospace";
     callback page-chosen(int);
     callback moved(int);
@@ -273,13 +275,13 @@ export global ExoLook {
     // Black or white, whichever is better to read on it. (Some styles of Qt give a colour here that cannot be read.)
     out property <color> on-accent: root.accent.red * 0.3 + root.accent.green * 0.59 + root.accent.blue * 0.11 > 150 ? #000000 : #ffffff;
     out property <bool> dark: root.window.red * 0.3 + root.window.green * 0.59 + root.window.blue * 0.11 < 128;
-    out property <color> quiet: root.text.mix(root.window, root.dark ? 0.58 : 0.66);
+    out property <color> quiet: root.text.mix(root.window, (root.dark ? Exo.measures.colour-quiet-dark : Exo.measures.colour-quiet-light) / 100);
     // Something to write in, something chosen or to press, and a line between two things.
-    out property <color> well: root.text.mix(root.window, 0.055);
-    out property <color> raised: root.text.mix(root.window, 0.125);
-    out property <color> pointed: root.text.mix(root.window, 0.19);
+    out property <color> well: root.text.mix(root.window, Exo.measures.field-strength / 100);
+    out property <color> raised: root.text.mix(root.window, Exo.measures.button-strength / 100);
+    out property <color> pointed: root.text.mix(root.window, Exo.measures.button-pointed / 100);
     // (Only just to be seen. Not from the border of the skin: with some, and without a skin, that can hardly be seen on the window.)
-    out property <color> line: root.text.mix(root.window, root.dark ? 0.072 : 0.1);
+    out property <color> line: root.text.mix(root.window, (root.dark ? Exo.measures.colour-line-dark : Exo.measures.colour-line-light) / 100);
     // The lines of the tree have to be seen.
     out property <color> branch: root.text.mix(root.window, 0.24);
     out property <color> side: Exo.colors.side.alpha > 0 ? Exo.colors.side : root.window.mix(#000000, root.dark ? 0.86 : 0.97);
@@ -288,7 +290,22 @@ export global ExoLook {
     out property <color> bad: root.dark ? #ff9a90 : #b3261e;
     out property <length> size: Exo.size;
     // Something beside it, and the name of a part: the three sizes of letters in all programs.
-    out property <length> small: Exo.size - 2px;
-    out property <length> large: Exo.size + 2px;
-    out property <length> high: Exo.size * 2;
+    out property <length> small: Exo.size - Exo.measures.letters-beside;
+    out property <length> large: Exo.size + Exo.measures.letters-beside;
+    out property <length> high: Exo.size * Exo.measures.button-row;
+    out property <length> round: Exo.measures.button-round;
+    out property <length> button-size: Exo.size + Exo.measures.button-letters;
+    out property <length> field-high: Exo.size * Exo.measures.field-row;
+    out property <length> field-round: Exo.measures.field-round;
+    out property <length> field-size: Exo.size + Exo.measures.field-letters;
+    // Boxes and cards.
+    out property <length> box-round: Exo.measures.page-round;
+    // Of all texts; empty: that of the system. For the texts of a program of its own: `default-font-family: ExoLook.font;` in its windows.
+    out property <string> font: Exo.measures.font;
+    // What lies above the window: a list that opens, a menu. The same as in menu_colors.slint.
+    out property <color> sheet: root.dark ? root.window.mix(root.text, 1 - Exo.measures.menu-lighter-dark / 100) : root.window.mix(#ffffff, 1 - Exo.measures.menu-lighter-light / 100);
+    out property <color> edge: root.raised.mix(root.text, 1 - Exo.measures.menu-edge / 100);
+    out property <length> beside: Exo.measures.menu-shadow-blur + Exo.measures.menu-shadow-right;
+    out property <length> below: Exo.measures.menu-shadow-blur + Exo.measures.menu-shadow-down;
+    out property <color> shadow: #000000.with-alpha((root.dark ? Exo.measures.menu-shadow-dark : Exo.measures.menu-shadow-light) / 100);
 }

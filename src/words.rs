@@ -84,13 +84,13 @@ pub(crate) const TRAY: [[&str; 3]; 4] = [
 ];
 
 pub(crate) const TRAY_LOOK: [[&str; 3]; 2] = [
-    ["Look of the icon beside the clock", "Aussehen des Symbols neben der Uhr", "Az óra melletti ikon kinézete"],
-    ["Light or dark by hand: if the panel has other colours than the rest of the system.", "Hell oder dunkel von Hand: wenn die Leiste andere Farben hat als der Rest des Systems.", "Kézzel akkor kell választani, ha a panel színe más, mint a rendszer többi részéé."],
+    ["Icon beside the clock", "Symbol neben der Uhr", "Az óra melletti ikon"],
+    ["Only for this icon: the skin, and light or dark in the program, do not change it.", "Nur für dieses Symbol: Der Skin und hell oder dunkel im Programm ändern es nicht.", "Csak erre az ikonra vonatkozik: a skin és a program világos vagy sötét beállítása nem hat rá."],
 ];
 pub(crate) const TRAY_LOOKS: [[&str; 3]; 4] = [
-    ["One colour, like the system", "Einfarbig, wie das System", "Egyszínű, a rendszerhez igazodva"],
-    ["One colour, light", "Einfarbig, hell", "Egyszínű, világos"],
-    ["One colour, dark", "Einfarbig, dunkel", "Egyszínű, sötét"],
+    ["One colour, fits to the taskbar", "Einfarbig, passend zur Taskleiste", "Egyszínű, a tálcához igazodik"],
+    ["Light, for a dark taskbar", "Hell, für eine dunkle Taskleiste", "Világos, sötét tálcához"],
+    ["Dark, for a light taskbar", "Dunkel, für eine helle Taskleiste", "Sötét, világos tálcához"],
     ["Coloured", "Farbig", "Színes"],
 ];
 pub(crate) const LETTERS: [[&str; 3]; 2] = [
@@ -125,6 +125,10 @@ pub(crate) const COLOURS_WHAT: [&str; 3] = [
 ];
 pub(crate) const ALWAYS: [[&str; 3]; 2] = [["This skin is always light.", "Dieser Skin ist immer hell.", "Ez a skin mindig világos."], ["This skin is always dark.", "Dieser Skin ist immer dunkel.", "Ez a skin mindig sötét."]];
 pub(crate) const TOO_NEW: [&str; 3] = ["made for a newer version of this program", "für eine neuere Version dieses Programms gemacht", "a program újabb verziójához készült"];
+/// A value in look.toml that there is not, and one that is no number between these two.
+pub(crate) const NO_SUCH_MEASURE: [&str; 3] = ["there is no such value", "diesen Wert gibt es nicht", "ilyen érték nincs"];
+pub(crate) const NO_NAME: [&str; 3] = ["has to be a name in quotation marks", "muss ein Name in Anführungszeichen sein", "idézőjelek közötti név kell"];
+pub(crate) const MEASURE_BETWEEN: [&str; 3] = ["has to be a number between {} and {}", "muss eine Zahl zwischen {} und {} sein", "{} és {} közötti szám kell"];
 pub(crate) const MORE_SKINS: [&str; 3] = ["More skins", "Weitere Skins", "További skinek"];
 pub(crate) const MORE_SKINS_WHAT: [&str; 3] = ["Put them into this folder, each as a folder or a zip file with a skin.toml:", "Legen Sie sie in diesen Ordner, jeweils als Ordner oder Zip-Datei mit einer skin.toml:", "Ebbe a mappába tedd őket, mappaként vagy zip fájlként, bennük egy skin.toml:"];
 pub(crate) const OPEN_FOLDER: [&str; 3] = ["Open folder", "Ordner öffnen", "Mappa megnyitása"];

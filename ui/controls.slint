@@ -5,6 +5,36 @@
 import { Exo, ExoLook, ExoTip } from "look.slint";
 import { ExoMenu } from "menu_colors.slint";
 
+// What opens above the window: a list below a field. With a shadow, and with the room for it at the right and below (`ExoLook.beside`, `.below`), because it can be a window of
+// its own, just as large as this.
+export component Sheet inherits Rectangle {
+    property <length> blur: Exo.measures.menu-shadow-blur;
+    Rectangle {
+        x: root.blur;
+        y: root.blur;
+        width: root.width - ExoLook.beside - root.blur;
+        height: root.height - ExoLook.below - root.blur;
+        border-radius: Exo.measures.menu-round;
+        // (Without a background there is no shadow.)
+        background: ExoLook.sheet;
+        drop-shadow-blur: root.blur;
+        drop-shadow-offset-x: Exo.measures.menu-shadow-right;
+        drop-shadow-offset-y: Exo.measures.menu-shadow-down;
+        drop-shadow-color: ExoLook.shadow;
+    }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width - ExoLook.beside;
+        height: root.height - ExoLook.below;
+        border-radius: Exo.measures.menu-round;
+        border-width: 1px;
+        border-color: ExoLook.edge;
+        background: ExoLook.sheet;
+        @children
+    }
+}
+
 // Stands once in every window that has menus, and shows nothing: the menus get the colours and the size of the letters from here, also when the system changes
 // between light and dark.
 export component MenuDress inherits Rectangle {
@@ -62,6 +92,7 @@ export component MenuDress inherits Rectangle {
 export component Say inherits Text {
     color: ExoLook.text;
     font-size: ExoLook.size;
+    font-family: ExoLook.font;
     vertical-alignment: center;
 }
 
@@ -69,7 +100,9 @@ export component Say inherits Text {
 export component Note inherits Text {
     in property <bool> bad;
     color: root.bad ? ExoLook.bad : ExoLook.quiet;
-    font-size: ExoLook.size * 0.87;
+    font-size: ExoLook.size * Exo.measures.page-note;
+    font-family: ExoLook.font;
+    line-height-factor: Exo.measures.letters-line-height;
     vertical-alignment: center;
     wrap: word-wrap;
 }
@@ -202,13 +235,14 @@ export component Tip inherits Rectangle {
         height: said.preferred-height + 9px;
         x: clamp(ExoTip.left - root.absolute-position.x + ExoTip.wide / 2 - self.width / 2, 6px, root.width - self.width - 6px);
         y: ExoTip.top - root.absolute-position.y + ExoTip.high + self.height + 10px > root.height ? ExoTip.top - root.absolute-position.y - self.height - 5px : ExoTip.top - root.absolute-position.y + ExoTip.high + 5px;
-        border-radius: 6px;
+        border-radius: Exo.measures.tip-round;
         border-width: 1px;
         border-color: ExoLook.pointed;
-        background: ExoLook.raised;
+        background: ExoLook.text.mix(ExoLook.window, Exo.measures.tip-strength / 100);
         said := Note {
             width: parent.width - 18px;
             text: ExoTip.text;
+            font-size: ExoLook.size * Exo.measures.page-note + Exo.measures.tip-letters;
             color: ExoLook.text;
             wrap: no-wrap;
             overflow: elide;
@@ -228,7 +262,7 @@ export component Button inherits Rectangle {
     max-height: ExoLook.high;
     min-width: name.preferred-width + 24px;
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: ExoLook.round;
     border-width: press.focused ? 2px : 0px;
     border-color: root.primary ? ExoLook.text : ExoLook.accent;
     background: root.primary ? (press.has-hover ? ExoLook.accent.mix(ExoLook.text, 0.88) : ExoLook.accent) : press.has-hover ? ExoLook.pointed : ExoLook.raised;
@@ -243,6 +277,7 @@ export component Button inherits Rectangle {
         width: parent.width - 8px;
         height: 100%;
         text: root.text;
+        font-size: ExoLook.button-size;
         color: root.primary ? ExoLook.on-accent : root.bad ? ExoLook.bad : ExoLook.text;
         font-weight: root.primary ? 600 : 400;
         horizontal-alignment: center;
@@ -322,7 +357,7 @@ export component Pills inherits Rectangle {
         }
     }
 
-    border-radius: 7px;
+    border-radius: ExoLook.field-round;
     background: root.picture > 0px ? transparent : ExoLook.well;
     opacity: root.enabled ? 1 : 0.5;
     min-height: root.picture > 0px ? root.picture + 14px : ExoLook.high;
@@ -331,7 +366,7 @@ export component Pills inherits Rectangle {
     HorizontalLayout {
         spacing: root.picture > 0px ? 3px : 0px;
         for name[index] in root.model: Rectangle {
-            border-radius: 7px;
+            border-radius: ExoLook.field-round;
             border-width: press.focused || (root.picture > 0px && index == root.current-index) ? 2px : 0px;
             border-color: ExoLook.accent;
             background: index == root.current-index ? ExoLook.raised : root.picture > 0px && press.has-hover ? ExoLook.well : transparent;
@@ -392,7 +427,7 @@ export component ChoiceBox inherits Rectangle {
     property <bool> chosen: root.current-index >= 0 && root.current-index < root.model.length;
     in property <bool> enabled: true;
     callback selected(string);
-    property <length> line: ExoLook.size * 2.15;
+    property <length> line: (ExoLook.size + Exo.measures.menu-letters) * Exo.measures.menu-row;
     // (A longer list is scrolled.)
     property <bool> long: root.model.length > 10;
     function choose(index: int) {
@@ -402,12 +437,12 @@ export component ChoiceBox inherits Rectangle {
         }
     }
 
-    min-height: ExoLook.high;
-    max-height: ExoLook.high;
+    min-height: ExoLook.field-high;
+    max-height: ExoLook.field-high;
     min-width: 60px;
     preferred-width: name.preferred-width + 32px;
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: ExoLook.field-round;
     border-width: press.focused ? 2px : 0px;
     border-color: ExoLook.accent;
     background: press.has-hover ? ExoLook.well : transparent;
@@ -461,20 +496,16 @@ export component ChoiceBox inherits Rectangle {
     }
 
     list := PopupWindow {
-        x: root.width - self.width;
+        x: root.width - self.width + ExoLook.beside;
         y: root.height + 3px;
-        width: max(root.width, min(560px, measure.preferred-width + 40px));
-        height: (root.long ? 10 : root.model.length) * root.line + 10px;
-        Rectangle {
-            background: ExoLook.window;
-            border-width: 1px;
-            border-color: ExoLook.line;
-            border-radius: 9px;
+        width: max(root.width, min(560px, measure.preferred-width + 40px)) + ExoLook.beside;
+        height: (root.long ? 10 : root.model.length) * root.line + 10px + ExoLook.below;
+        sheet := Sheet {
             Scroll {
                 x: 5px;
                 y: 5px;
-                width: parent.width - 10px;
-                height: parent.height - 10px;
+                width: sheet.width - ExoLook.beside - 10px;
+                height: sheet.height - ExoLook.below - 10px;
                 long: root.model.length * root.line;
                 VerticalLayout {
                     y: 0px;
@@ -482,7 +513,7 @@ export component ChoiceBox inherits Rectangle {
                     alignment: start;
                     for entry[index] in root.model: Rectangle {
                         height: root.line;
-                        border-radius: 5px;
+                        border-radius: Exo.measures.menu-entry-round;
                         background: index == root.current-index ? ExoLook.raised : one.has-hover ? ExoLook.well : transparent;
                         accessible-role: list-item;
                         accessible-label: entry;
@@ -494,6 +525,7 @@ export component ChoiceBox inherits Rectangle {
                             padding-right: root.long ? 15px : 10px;
                             Say {
                                 text: entry;
+                                font-size: ExoLook.size + Exo.measures.menu-letters;
                                 overflow: elide;
                             }
                         }
@@ -537,9 +569,9 @@ export component LineEdit inherits Rectangle {
     forward-focus: input;
     min-width: 60px;
     preferred-width: 230px;
-    min-height: ExoLook.high;
-    max-height: ExoLook.high;
-    border-radius: 6px;
+    min-height: ExoLook.field-high;
+    max-height: ExoLook.field-high;
+    border-radius: ExoLook.field-round;
     border-width: input.has-focus || root.wrong ? 1px : 0px;
     border-color: root.wrong ? ExoLook.bad : ExoLook.accent;
     background: ExoLook.well;
@@ -632,7 +664,8 @@ export component LineEdit inherits Rectangle {
                 vertical-alignment: center;
                 color: root.hidden ? transparent : ExoLook.text;
                 // (The dots of a password are as large as letters otherwise.)
-                font-size: root.input-type == InputType.password ? ExoLook.size * 0.62 : ExoLook.size;
+                font-size: root.input-type == InputType.password ? ExoLook.field-size * 0.62 : ExoLook.field-size;
+                font-family: ExoLook.font;
                 letter-spacing: root.input-type == InputType.password ? 1.5px : 0px;
                 selection-background-color: ExoLook.accent;
                 selection-foreground-color: ExoLook.on-accent;
@@ -664,7 +697,7 @@ component Step inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked();
     width: 24px;
-    border-radius: 6px;
+    border-radius: ExoLook.round;
     background: area.has-hover ? ExoLook.pointed : transparent;
     opacity: root.enabled ? 1 : 0.4;
     Say {
@@ -694,9 +727,9 @@ export component SpinBox inherits Rectangle {
     }
 
     width: 124px;
-    min-height: ExoLook.high;
-    max-height: ExoLook.high;
-    border-radius: 6px;
+    min-height: ExoLook.field-high;
+    max-height: ExoLook.field-high;
+    border-radius: ExoLook.field-round;
     background: ExoLook.well;
     opacity: root.enabled ? 1 : 0.5;
     accessible-role: spinbox;
@@ -785,7 +818,7 @@ export component Cross inherits Rectangle {
     callback clicked();
     width: ExoLook.high;
     height: ExoLook.high;
-    border-radius: 6px;
+    border-radius: ExoLook.round;
     border-width: press.focused ? 2px : 0px;
     border-color: ExoLook.accent;
     background: press.has-hover ? ExoLook.well : transparent;
@@ -831,14 +864,14 @@ export component Toast inherits Rectangle {
     in property <length> room: 640px;
     width: min(root.room, row.preferred-width);
     horizontal-stretch: 0;
-    height: ExoLook.size * 2.9;
-    border-radius: 10px;
+    height: (ExoLook.size + Exo.measures.message-letters) * Exo.measures.message-row;
+    border-radius: Exo.measures.message-round;
     border-width: 1px;
     border-color: root.tone == 2 ? ExoLook.bad : root.tone == 3 ? ExoLook.warn : ExoLook.pointed;
     background: ExoLook.window;
-    drop-shadow-blur: 18px;
-    drop-shadow-offset-y: 5px;
-    drop-shadow-color: #00000060;
+    drop-shadow-blur: Exo.measures.message-shadow-blur;
+    drop-shadow-offset-y: Exo.measures.message-shadow-down;
+    drop-shadow-color: #000000.with-alpha((ExoLook.dark ? Exo.measures.message-shadow-dark : Exo.measures.message-shadow-light) / 100);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     // (Nothing behind it is pressed.)
@@ -850,6 +883,7 @@ export component Toast inherits Rectangle {
         spacing: 12px;
         Say {
             text: root.text;
+            font-size: ExoLook.size + Exo.measures.message-letters;
             color: root.tone == 2 ? ExoLook.bad : ExoLook.text;
             overflow: elide;
             horizontal-stretch: 1;
@@ -864,6 +898,7 @@ export component Toast inherits Rectangle {
             }
             act := Say {
                 text: root.action;
+                font-size: ExoLook.size + Exo.measures.message-letters;
                 color: ExoLook.ink;
                 font-weight: 600;
             }
@@ -896,7 +931,7 @@ export component Head inherits HorizontalLayout {
     spacing: 10px;
     Say {
         text: root.name;
-        font-size: ExoLook.size * 1.1;
+        font-size: ExoLook.size * Exo.measures.page-heading;
         font-weight: 700;
         horizontal-stretch: 1;
         wrap: word-wrap;
@@ -918,8 +953,8 @@ export component Setting inherits VerticalLayout {
     // Without the line below.
     in property <bool> plain;
     HorizontalLayout {
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-top: Exo.measures.page-gap;
+        padding-bottom: Exo.measures.page-gap;
         spacing: 22px;
         VerticalLayout {
             horizontal-stretch: 1;
@@ -1078,7 +1113,7 @@ export component LongText inherits Rectangle {
     callback left();
     forward-focus: input;
     height: root.rows * ExoLook.size * 1.35 + 18px;
-    border-radius: 6px;
+    border-radius: ExoLook.field-round;
     border-width: input.has-focus ? 1px : 0px;
     border-color: ExoLook.accent;
     background: ExoLook.well;
@@ -1107,7 +1142,8 @@ export component LongText inherits Rectangle {
             wrap: word-wrap;
             enabled: root.enabled;
             color: ExoLook.text;
-            font-size: ExoLook.size;
+            font-size: ExoLook.field-size;
+            font-family: ExoLook.font;
             selection-background-color: ExoLook.accent;
             selection-foreground-color: ExoLook.on-accent;
             accessible-role: text-input;
@@ -1166,7 +1202,7 @@ export component More inherits Rectangle {
     callback choose(int);
     width: ExoLook.high;
     height: ExoLook.high;
-    border-radius: 6px;
+    border-radius: ExoLook.round;
     border-width: press.focused ? 2px : 0px;
     border-color: ExoLook.accent;
     background: press.has-hover ? ExoLook.well : transparent;
@@ -1204,25 +1240,22 @@ export component More inherits Rectangle {
     }
 
     list := PopupWindow {
-        x: root.width - self.width;
+        x: root.width - self.width + ExoLook.beside;
         y: root.height + 3px;
-        width: max(150px, measure.preferred-width + 40px);
-        height: root.names.length * ExoLook.size * 2.15 + 10px;
-        Rectangle {
-            background: ExoLook.window;
-            border-width: 1px;
-            border-color: ExoLook.line;
-            border-radius: 9px;
+        width: max(150px, measure.preferred-width + 40px) + ExoLook.beside;
+        height: root.names.length * (ExoLook.size + Exo.measures.menu-letters) * Exo.measures.menu-row + 10px + ExoLook.below;
+        Sheet {
             VerticalLayout {
                 padding: 5px;
                 for entry[index] in root.names: Rectangle {
-                    border-radius: 5px;
+                    border-radius: Exo.measures.menu-entry-round;
                     background: one.has-hover ? ExoLook.well : transparent;
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
                         Say {
                             text: entry;
+                            font-size: ExoLook.size + Exo.measures.menu-letters;
                             overflow: elide;
                         }
                     }

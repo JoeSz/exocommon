@@ -1,6 +1,6 @@
 import { SettingsFrame, Exo, Head, Setting, Pills, Scroll, Lines } from "@exo/settings.slint";
 
-import { ExoLook, Button, MenuDress, Toast, Say, Note } from "@exo/settings.slint";
+import { ExoLook, Button, MenuDress, Toast, Say, Note, Card, ListRow, Panel, TabButton, ToolBar, ToolButton } from "@exo/settings.slint";
 import { ExoMenuIcons } from "@exo/menu_icons.slint";
 import { ExoMenu } from "@exo/menu_colors.slint";
 import { ExoTray } from "@exo/tray.slint";
@@ -212,6 +212,121 @@ export component LookWindow inherits Window {
         }
         gone => {
             root.pressed("gone");
+        }
+    }
+}
+
+// The parts of which a program makes its own window.
+export component PartsWindow inherits Window {
+    title: Look.name;
+    preferred-width: 860px;
+    preferred-height: 420px;
+    background: ExoLook.window;
+    default-font-family: ExoLook.font;
+    in-out property <int> tab;
+    in-out property <int> chosen-row: 1;
+    in-out property <string> pressed;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            bar := ToolBar {
+                ToolButton {
+                    name: @tr("Folders");
+                    icon: ExoMenuIcons.window;
+                    chosen: true;
+                }
+                ToolButton {
+                    name: @tr("Open");
+                    icon: ExoMenuIcons.folder;
+                    clicked => {
+                        root.pressed = "open";
+                    }
+                }
+                ToolButton {
+                    name: @tr("Search");
+                    icon: ExoMenuIcons.find;
+                    badge: "3";
+                }
+                ToolButton {
+                    name: @tr("Undo");
+                    icon: ExoMenuIcons.undo;
+                    enabled: false;
+                }
+            }
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                alignment: start;
+                spacing: 3px;
+                for one[index] in ["cart.php", "run.php", "README.md"]: TabButton {
+                    title: one;
+                    icon: ExoMenuIcons.rename;
+                    unsaved: index == 1;
+                    close-name: @tr("Close");
+                    chosen: index == root.tab;
+                    clicked => {
+                        root.tab = index;
+                    }
+                    closed => {
+                        root.pressed = "close " + one;
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: ExoLook.line;
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            Panel {
+                width: 270px;
+                VerticalLayout {
+                    alignment: start;
+                    for one[index] in ["shop", "src", "tests", "README.md"]: ListRow {
+                        title: one;
+                        icon: index == 3 ? ExoMenuIcons.rename : ExoMenuIcons.folder;
+                        deep: index == 0 ? 0 : 1;
+                        note: index == 3 ? "4 KB" : "";
+                        chosen: index == root.chosen-row;
+                        clicked => {
+                            root.chosen-row = index;
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 14px;
+                padding-right: 10px;
+                for one[index] in ["qwen3.5:9b", "gemma4:e4b"]: Card {
+                    name: one;
+                    presses: true;
+                    chosen: index == 1;
+                    clicked => {
+                        root.pressed = one;
+                    }
+                    VerticalLayout {
+                        spacing: 5px;
+                        Say {
+                            text: one;
+                            font-weight: 600;
+                        }
+                        Note {
+                            text: @tr("A card: a model, a picture or a conversation.");
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            padding-top: 6px;
+                            Button {
+                                text: @tr("Open");
+                                primary: index == 1;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

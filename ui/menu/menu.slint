@@ -11,7 +11,7 @@ export component MenuBarItem {
     property <bool> lit: touch.has-hover || touch.pressed;
 
     Rectangle {
-        border-radius: 6px;
+        border-radius: ExoMenu.measures.menu-entry-round;
         background: root.lit ? ExoMenu.pointed : transparent;
         touch := TouchArea {
             HorizontalLayout {
@@ -21,7 +21,8 @@ export component MenuBarItem {
                 padding-bottom: 5px;
                 Text {
                     text: root.entry.title;
-                    font-size: ExoMenu.size;
+                    font-size: ExoMenu.letters;
+                    font-family: ExoMenu.measures.font;
                     color: ExoMenu.text;
                     vertical-alignment: center;
                 }
@@ -48,16 +49,46 @@ export component MenuBar inherits Rectangle {
     }
 }
 
+// A menu can be a window of its own, just as large as this: so the shadow needs room in here. Only at the right and below: the corner stays where the mouse
+// is.
 export component MenuFrame inherits Rectangle {
-    background: ExoMenu.window;
-    border-color: ExoMenu.raised;
-    border-width: 1px;
-    border-radius: 8px;
-    clip: true;
-    min-width: max(190px, rows.min-width);
-    rows := VerticalLayout {
-        padding: 5px;
-        @children
+    // For Slint's part with the logic of menus, in the copy slint-compiler/ (README.md there): a menu inside this one lies a little over it, and its first entry on the
+    // height of the one it belongs to. Without that copy nobody asks for them, and it stands beside this one.
+    out property <length> sub-menu-over: root.beside + ExoMenu.measures.menu-overlap;
+    out property <length> sub-menu-above: ExoMenu.measures.menu-padding;
+    property <length> blur: ExoMenu.measures.menu-shadow-blur;
+    property <length> beside: root.blur + ExoMenu.measures.menu-shadow-right;
+    property <length> below: root.blur + ExoMenu.measures.menu-shadow-down;
+    min-width: max(ExoMenu.measures.menu-least-width, rows.min-width) + root.beside;
+    min-height: rows.min-height + root.below;
+    // It begins further in than the menu: so nothing of it is cut off at the left and above.
+    Rectangle {
+        x: root.blur;
+        y: root.blur;
+        width: root.width - root.beside - root.blur;
+        height: root.height - root.below - root.blur;
+        border-radius: ExoMenu.measures.menu-round;
+        // (Without a background there is no shadow.)
+        background: ExoMenu.sheet;
+        drop-shadow-blur: root.blur;
+        drop-shadow-offset-x: ExoMenu.measures.menu-shadow-right;
+        drop-shadow-offset-y: ExoMenu.measures.menu-shadow-down;
+        drop-shadow-color: ExoMenu.shadow;
+    }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width - root.beside;
+        height: root.height - root.below;
+        background: ExoMenu.sheet;
+        border-color: ExoMenu.edge;
+        border-width: 1px;
+        border-radius: ExoMenu.measures.menu-round;
+        clip: true;
+        rows := VerticalLayout {
+            padding: ExoMenu.measures.menu-padding;
+            @children
+        }
     }
 }
 
@@ -78,7 +109,7 @@ export component MenuItem {
         root.opened = animation-tick();
     }
 
-    min-height: root.entry.is-separator ? 9px : ExoMenu.size * 2;
+    min-height: root.entry.is-separator ? 9px : ExoMenu.letters * ExoMenu.measures.menu-row;
     max-height: root.entry.is-separator ? 9px : 1000px;
 
     if root.entry.is-separator: Rectangle {
@@ -88,8 +119,8 @@ export component MenuItem {
     // (Not with "if": the width of such a part would not count for the width of the menu.)
     Rectangle {
         visible: !root.entry.is-separator;
-        border-radius: 6px;
-        background: root.is-current && root.entry.enabled ? ExoMenu.accent.mix(ExoMenu.window, 0.24) : transparent;
+        border-radius: ExoMenu.measures.menu-entry-round;
+        background: root.is-current && root.entry.enabled ? ExoMenu.accent.mix(ExoMenu.sheet, ExoMenu.measures.menu-chosen / 100) : transparent;
         opacity: root.entry.enabled ? 1 : 0.45;
         touch := TouchArea {
             enabled: root.entry.enabled;
@@ -100,24 +131,25 @@ export component MenuItem {
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        width: ExoMenu.size + 2px;
-                        height: ExoMenu.size + 2px;
+                        width: ExoMenu.letters + 2px;
+                        height: ExoMenu.letters + 2px;
                         if root.entry.checked: Text {
                             text: "✓";
-                            font-size: ExoMenu.size;
+                            font-size: ExoMenu.letters;
+                            font-family: ExoMenu.measures.font;
                             font-weight: 700;
                             color: ExoMenu.ink;
                         }
                         if !root.entry.checked && root.line-icon: Image {
-                            width: ExoMenu.size + 2px;
-                            height: ExoMenu.size + 2px;
+                            width: ExoMenu.letters + 2px;
+                            height: ExoMenu.letters + 2px;
                             source: root.entry.icon;
                             colorize: root.takes-away ? root.ink : ExoMenu.quiet;
                             accessible-role: none;
                         }
                         if !root.entry.checked && !root.line-icon: Image {
-                            width: ExoMenu.size + 2px;
-                            height: ExoMenu.size + 2px;
+                            width: ExoMenu.letters + 2px;
+                            height: ExoMenu.letters + 2px;
                             source: root.entry.icon;
                             image-fit: contain;
                             accessible-role: none;
@@ -126,7 +158,8 @@ export component MenuItem {
                 }
                 Text {
                     text: ExoMenu.name(root.entry.title);
-                    font-size: ExoMenu.size;
+                    font-size: ExoMenu.letters;
+                    font-family: ExoMenu.measures.font;
                     color: root.ink;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
@@ -134,7 +167,8 @@ export component MenuItem {
                 shortcut := Text {
                     property <string> own: root.entry.shortcut.to-string();
                     text: self.own != "" ? self.own : ExoMenu.keys(root.entry.title);
-                    font-size: ExoMenu.size;
+                    font-size: ExoMenu.letters;
+                    font-family: ExoMenu.measures.font;
                     color: ExoMenu.quiet;
                     vertical-alignment: center;
                     horizontal-alignment: right;

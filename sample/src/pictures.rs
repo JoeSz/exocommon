@@ -9,7 +9,7 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, PlatformError};
 
-use crate::{ExoDress, ExoSettings, LookWindow, SettingsWindow};
+use crate::{ExoDress, ExoSettings, LookWindow, PartsWindow, SettingsWindow};
 
 struct Unseen(Rc<MinimalSoftwareWindow>);
 
@@ -44,23 +44,65 @@ pub fn look(window: &LookWindow, looks: &exocommon::Looks, folder: &Path) {
     window.window().set_size(PhysicalSize::new(860, 560));
     window.show().expect("no window possible");
     let send = |event: WindowEvent| window.window().dispatch_event(event);
+    looks.chosen();
+    let measures = exocommon::measures::now();
     for (dark, letters) in [(true, 14), (false, 14), (true, 18)] {
         window.exo_dress(&looks.colors(dark), letters);
         window.invoke_open_menu(380.0, 60.0);
         wait(100);
-        // (The first entry: below the menu bar, 5 px of the frame, and half a row.)
-        let size = letters as f32;
-        let position = LogicalPosition::new(450.0, 60.0 + size * 1.21 + 10.0 + 5.0 + size);
+        // (The first entry: below the menu bar, the edge of the frame, and half a row.)
+        let size = letters as f32 + measures.menu_letters;
+        let position = LogicalPosition::new(450.0, 60.0 + size * 1.21 + 10.0 + measures.menu_padding + size * measures.menu_row / 2.0);
         send(WindowEvent::PointerMoved { position });
         wait(400);
         write(window, &folder.join(format!("look-{}-{letters}.png", if dark { "dark" } else { "light" })));
         window.set_chosen("".into());
+        // The menu inside the menu: its entry is the fourth one, below a line.
+        let inside = LogicalPosition::new(450.0, position.y + size * measures.menu_row * 3.0 + 9.0);
+        send(WindowEvent::PointerMoved { position: inside });
+        send(WindowEvent::PointerPressed { position: inside, button: PointerEventButton::Left });
+        send(WindowEvent::PointerReleased { position: inside, button: PointerEventButton::Left });
+        wait(200);
+        write(window, &folder.join(format!("inside-{}-{letters}.png", if dark { "dark" } else { "light" })));
+        send(WindowEvent::PointerMoved { position });
         send(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         send(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
         wait(100);
         println!("chosen in the menu: {}", window.get_chosen());
         assert_eq!(window.get_chosen(), "open");
     }
+}
+
+/// The parts of a window, light and dark; a tab and a row are chosen, and a cross and a card pressed with the mouse.
+pub fn parts(window: &PartsWindow, looks: &exocommon::Looks, folder: &Path) {
+    window.window().set_size(PhysicalSize::new(860, 420));
+    window.show().expect("no window possible");
+    let click = |x: f32, y: f32| {
+        let position = LogicalPosition::new(x, y);
+        for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button: PointerEventButton::Left }, WindowEvent::PointerReleased { position, button: PointerEventButton::Left }] {
+            window.window().dispatch_event(event);
+        }
+        wait(50);
+    };
+    let measures = exocommon::measures::now();
+    let size = 14.0;
+    let (bar, tab, row) = (size * measures.bar_row, (size + measures.tab_letters) * measures.tab_row, (size + measures.row_letters) * measures.row_row);
+    let rows = 14.0 + bar + 10.0 + tab + 1.0 + 10.0 + measures.panel_padding;
+    for dark in [true, false] {
+        window.exo_dress(&looks.colors(dark), size as i32);
+        wait(100);
+        window.set_chosen_row(1);
+        click(100.0, rows + row * 2.5);
+        assert_eq!(window.get_chosen_row(), 2, "a row");
+        // (The mouse stays on a row: it is shown, too.)
+        window.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(100.0, rows + row * 0.5) });
+        wait(450);
+        write(window, &folder.join(format!("parts-{}.png", if dark { "dark" } else { "light" })));
+    }
+    click(14.0 + bar * 1.5 + measures.bar_gap, 14.0 + bar / 2.0);
+    assert_eq!(window.get_pressed(), "open", "a button of the toolbar");
+    click(700.0, rows + 12.0);
+    assert_eq!(window.get_pressed(), "qwen3.5:9b", "a card");
 }
 
 pub fn take(window: &SettingsWindow, settings: &ExoSettings, folder: &Path) {

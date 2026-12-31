@@ -12,6 +12,8 @@ default = ["winit"]
 winit = ["slint/backend-winit", "slint/renderer-femtovg"]
 # As ExoImageViewer, ExoImageBrowser and ExoMotion have it on Linux.
 qt = ["slint/backend-qt"]
+# Reads the .slint files while it runs: tools/try-look.sh. Only for trying a look, never for a finished program.
+live = ["slint/live-preview"]
 
 [dependencies]
 exocommon = { path = ".." }

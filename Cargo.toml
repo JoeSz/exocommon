@@ -2,10 +2,11 @@
 [workspace]
 members = [".", "build-help", "sample"]
 default-members = [".", "build-help"]
+exclude = ["slint-compiler"]
 resolver = "2"
 
 [workspace.package]
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 publish = false
 license = "GPL-3.0-or-later"
@@ -30,6 +31,10 @@ flate2 = "1"
 # (Asks whether the desktop has a place for the icon beside the clock; all four programs have it anyway.)
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
+
+# (A menu inside a menu lies a little over the other one: slint-compiler/README-exo.md. The programs have the same lines, with the path from there.)
+[patch.crates-io]
+i-slint-compiler = { path = "slint-compiler" }
 
 [profile.release]
 strip = true

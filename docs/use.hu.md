@@ -157,6 +157,12 @@ Ha az egér egy szöveg nélküli ikonon áll, mellette megjelenik a neve. A cso
 
 Minden skin ennek a csomagnak a `skins/` mappájában van, az összes programé együtt; egyik program sem tart belőle másolatot. Új skin vagy új ikon ide kerül. A kész programhoz: `bash ../exocommon/tools/pack-skins.sh MAPPA` (az a mappa, amelyben a program van).
 
+## A kinézet méretei
+
+Az elemek (gombok, mezők, menük, a beállítások oldalai és a bal oldali listájuk, az ikonok neve, az üzenetek) betűje, mérete, magassága, sarka, árnyéka és erőssége a `skins/look.toml` fájlban áll, minden értékhez megjegyzéssel, nem a programokban. A programnak csak a `Looks` kell hozzá: a skinek mappáiban lévő fájlt használja, és egy érték átírásához semmit sem kell fordítani. A felhasználó is tehet egy ugyanilyen nevű, akár csak néhány soros fájlt a saját skinjei mappájába, ott utána az „Újraolvasás” gomb kell. Egy skin mappájában is lehet `look.toml`, a `skin.toml` mellett: így a színekkel együtt a betű, a magasság, a sarkok és az árnyék is változik; amit a felhasználó maga írt be, az erősebb. A használhatatlan értéket az oldal kiírja, és helyette a szokásos számít.
+
+Saját részben a program ugyanezeket veszi: `ExoLook.font`, `.button-size`, `.high`, `.round`, `.field-size`, `.field-high`, `.field-round`, `.box-round`, `.sheet`, `.edge`, vagy `Sheet { }` ahhoz, ami az ablak fölött nyílik meg. (A színek a skinből jönnek.)
+
 ## A többi ablak kinézete
 
 A betűk, a menük, a gombok és a rövid üzenetek minden programban egyformák.
@@ -212,7 +218,7 @@ exocommon::tray_icon!();
 all.common("general").tray(language, own.tray, Some(own.stays));       // mindkét kapcsoló: "tray" és "tray-stays"; alapból mindkettő be van kapcsolva (`tray_usually`: alapból ki)
     .tray_look(language, &own.tray_look, own.tray)                     // "tray-look": az exocommon::tray::LOOKS egyike
     .windows(language, own.windows, own.tray);                         // "windows": több ablak egyszerre; az ikonnal egy van, az jön elő onnan
-let svg = exocommon::tray::dressed(&own.tray_look, system_dark, exocommon::tray::VIEWER, COLOURED);   // egyszínű vonalak vagy a színes ikon
+let svg = exocommon::tray::dressed(&own.tray_look, exocommon::tray::on_dark(system_dark), exocommon::tray::VIEWER, COLOURED);   // egyszínű vonalak vagy a színes ikon
 let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
 icon.show(own.tray, picture)?;                                         // minden változás után újra; az exocommon::tray::dotted(svg, Some(szín)) pöttyöt tesz rá
 icon.entries(vec![Entry::new("", "2 dolgozik"), Entry::new("new", "Új beszélgetés")]);   // kulcs nélkül csak szöveg
@@ -221,6 +227,29 @@ icon.now("2 dolgozik");                                                // ha az 
 ```
 
 Az ablak bezárásakor csak akkor rejtsd el, ha az `exocommon::tray::place()` szerint van hely az ikonnak. Különben senki sem találná meg újra a programot; ilyenkor hívd a `slint::quit_event_loop()`-ot.
+
+## Az ablak részei
+
+```slint
+import { ToolBar, ToolButton, TabButton, ListRow, Panel, Card } from "@exo/settings.slint";
+
+ToolBar { ToolButton { name: @tr("Open"); icon: …; chosen: …; badge: "3"; clicked => { … } } }
+TabButton { title: "cart.php"; icon: …; chosen: …; unsaved: …; close-name: @tr("Close"); clicked => { … } closed => { … } }
+Panel { ListRow { title: "src"; icon: …; coloured: …; deep: 1; note: "4 KB"; chosen: …; clicked => { … } opened => { … } } }
+Card { name: "…"; presses: true; chosen: …; clicked => { … } /* amit a program szeretne */ }
+```
+
+A panel és a kártya tartalma a program dolga. `coloured`: egy skin ikonja, a saját színeiben. `opened`: dupla kattintás. A jobb gomb menüjéhez egy `ContextMenuArea` kerül köré.
+
+## Kinézet próbája fordítás nélkül
+
+```bash
+tools/try-look.sh build              # egyszer
+tools/try-look.sh pictures MAPPA     # egy .slint fájl vagy a look.toml minden változása után
+tools/try-look.sh window             # minden változást azonnal követ
+```
+
+A programokat egy megváltozott .slint fájlhoz továbbra is újra kell fordítani, a look.toml-hoz nem.
 
 ## Kipróbálás
 

@@ -39,7 +39,8 @@ pub struct Submenu {
     pub entries: Vec<Entry>,
 }
 
-/// How the icon can look: in one colour as the system has it, light, dark, or as the program itself. (For the settings file; the list is `Maker::tray_look`.)
+/// How the icon can look: in one colour as it fits to the taskbar, always light, always dark, or as the program itself. Nothing else changes it: not the skin, and not whether the windows are
+/// light or dark. (For the settings file; the list is `Maker::tray_look`.)
 pub const LOOKS: [&str; 4] = ["auto", "light", "dark", "colour"];
 
 /// The icons in one colour; `lined` gives them theirs.
@@ -47,7 +48,13 @@ pub const VIEWER: &str = include_str!("../ui/icons/clock-viewer.svg");
 pub const BROWSER: &str = include_str!("../ui/icons/clock-browser.svg");
 pub const MOTION: &str = include_str!("../ui/icons/clock-motion.svg");
 
-/// The picture for the place beside the clock: the lines in light or dark, or the coloured one. `dark`: whether the system is dark now.
+/// Whether the place beside the clock is dark now. It has a setting of its own in Windows and in KDE. `system`: whether the programs are dark, for a desktop that does not
+/// tell it. A program asks now and then: the user can change it at any time.
+pub fn on_dark(system: bool) -> bool {
+    crate::panel::dark().unwrap_or(system)
+}
+
+/// The picture for the place beside the clock: the lines in light or dark, or the coloured one. `dark`: what [`on_dark`] says; only "auto" asks for it.
 pub fn dressed(look: &str, dark: bool, line: &str, coloured: &str) -> String {
     let ink = match look {
         "colour" => return coloured.to_owned(),

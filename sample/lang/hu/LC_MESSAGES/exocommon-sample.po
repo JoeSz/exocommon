@@ -62,3 +62,12 @@ msgstr "Törlés"
 
 msgid "Close"
 msgstr "Bezárás"
+
+msgid "Folders"
+msgstr "Mappák"
+
+msgid "Search"
+msgstr "Keresés"
+
+msgid "A card: a model, a picture or a conversation."
+msgstr "Egy kártya: modell, kép vagy beszélgetés."

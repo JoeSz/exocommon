@@ -384,6 +384,14 @@ impl Skin {
         first.as_ref().or(second.as_ref()).cloned().unwrap_or_default()
     }
 
+    /// Its own measures, if it has some (look.toml): what stands in the file.
+    pub fn look(&self) -> Option<String> {
+        match &self.files {
+            Files::Folder(folder) => std::fs::read_to_string(folder.join(crate::measures::FILE)).ok(),
+            Files::Zip(zip) => String::from_utf8(zip.file(crate::measures::FILE)?).ok(),
+        }
+    }
+
     /// Whether it brings icons at all, and not only colours.
     pub fn has_icons(&self) -> bool {
         match &self.files {

@@ -50,7 +50,7 @@ export component SkinGrid inherits Rectangle {
         if !root.drawn: Rectangle {
             y: 0px;
             height: 56px;
-            border-radius: 7px;
+            border-radius: ExoLook.box-round;
             border-width: at == root.chosen || area.focused ? 2px : 1px;
             border-color: at == root.chosen || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
             background: skin.window;
@@ -168,7 +168,7 @@ export component Picker inherits Rectangle {
         y: 0px;
         width: 100%;
         height: 148px;
-        border-radius: 7px;
+        border-radius: ExoLook.box-round;
         clip: true;
         background: @linear-gradient(90deg, #ffffff 0%, hsv(root.hue, 1, 1) 100%);
         Rectangle {
@@ -179,7 +179,7 @@ export component Picker inherits Rectangle {
             y: (1 - root.bright) * parent.height - 7px;
             width: 14px;
             height: 14px;
-            border-radius: 7px;
+            border-radius: ExoLook.box-round;
             border-width: 2px;
             border-color: root.bright > 0.6 && root.strong < 0.5 ? #000000 : #ffffff;
         }
@@ -282,7 +282,7 @@ export component Colours inherits VerticalLayout {
             Rectangle {
                 y: 0px;
                 height: 34px;
-                border-radius: 7px;
+                border-radius: ExoLook.box-round;
                 background: colour.value;
                 border-width: root.open == at ? 2px : 1px;
                 border-color: root.open == at || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
@@ -435,7 +435,7 @@ export component IconGrid inherits Rectangle {
         Rectangle {
             y: 0px;
             height: 42px;
-            border-radius: 7px;
+            border-radius: ExoLook.box-round;
             border-width: at == root.chosen || area.focused ? 2px : 1px;
             border-color: at == root.chosen || area.has-hover || area.focused ? ExoLook.accent : ExoLook.raised;
             background: ExoLook.well;

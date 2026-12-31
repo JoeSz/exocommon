@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use crate::measures::{self, Wrong};
 use crate::settings::{CardSize, Colour, Event, Maker, Settings, SkinCard, Value};
 use crate::skin::{self, Colors, OwnColors, Problem, Rgb, Skin};
 use crate::words;
@@ -63,6 +64,10 @@ pub struct Looks {
     /// Where they are looked for, and what is wrong with those that cannot be used.
     folders: Vec<PathBuf>,
     bad: Vec<(String, Problem)>,
+    /// The same for the files with the measures (look.toml).
+    unmeasured: std::cell::RefCell<Vec<(PathBuf, Wrong)>>,
+    /// For which skin the measures were read last.
+    measured: std::cell::RefCell<Option<String>>,
     /// The folder for more of them, shown to the user with a button that opens it: the program hears `Pressed`, "skins-folder", 0. None: not shown.
     pub folder: Option<PathBuf>,
     /// What the program calls the place around its picture ("Around the video"), the last colour of a skin. None: it has none, and the colour is not shown.
@@ -101,15 +106,16 @@ pub enum Heard {
 impl Looks {
     /// `folders`: where skins are looked for; the first of a name counts. What cannot be read is told on the page.
     pub fn new(folders: &[PathBuf], plain: Vec<Plain>) -> Looks {
-        let mut looks = Looks { skin: plain.first().map_or(String::new(), |one| one.id.clone()), plain, skins: vec![], folders: folders.to_vec(), bad: vec![], folder: None, canvas: None, picture: None, icons: String::new(), own_icons: vec![], looked_at: false, strips: Default::default(), scheme: 0, own: BTreeMap::new(), kept: None };
+        let mut looks = Looks { skin: plain.first().map_or(String::new(), |one| one.id.clone()), plain, skins: vec![], folders: folders.to_vec(), bad: vec![], unmeasured: Default::default(), measured: Default::default(), folder: None, canvas: None, picture: None, icons: String::new(), own_icons: vec![], looked_at: false, strips: Default::default(), scheme: 0, own: BTreeMap::new(), kept: None };
         looks.look_again();
         looks
     }
 
-    /// Reads all skins from the disk.
+    /// Reads all skins from the disk, and the measures of the look.
     pub fn look_again(&mut self) {
         (self.skins, self.bad) = (vec![], vec![]);
         self.strips.borrow_mut().clear();
+        self.measured.take();
         for one in skin::find(&self.folders) {
             match one.skin {
                 Ok(skin) => self.skins.push((one.id, skin)),
@@ -118,12 +124,18 @@ impl Looks {
         }
     }
 
-    /// The chosen skin. None: one of `plain`, or it is not there any more.
+    /// The chosen skin. None: one of `plain`, or it is not there any more. (Everything that paints asks here: so the measures are always those of this skin, too.)
     pub fn chosen(&self) -> Option<&Skin> {
-        if self.plain.iter().any(|one| one.id == self.skin) {
-            return None;
+        let plain = self.plain.iter().any(|one| one.id == self.skin);
+        let chosen = self.skins.iter().find(|(id, _)| !plain && *id == self.skin).map(|(_, skin)| skin);
+        if self.measured.borrow().as_ref() != Some(&self.skin) {
+            let file = PathBuf::from(&self.skin).join(measures::FILE);
+            let (measured, wrong) = measures::open(&self.folders, chosen.and_then(Skin::look).map(|text| (file, text)));
+            measures::set(measured);
+            *self.unmeasured.borrow_mut() = wrong;
+            *self.measured.borrow_mut() = Some(self.skin.clone());
         }
-        self.skins.iter().find(|(id, _)| *id == self.skin).map(|(_, skin)| skin)
+        chosen
     }
 
     /// In `icons`: those of the program itself, whatever the skin is.
@@ -246,13 +258,23 @@ impl Looks {
         if let Some(line) = settings.line_mut("scheme") {
             line.what = always.map_or(String::new(), |dark| words::ALWAYS[usize::from(dark)][l].to_owned());
         }
-        settings.show("skins-bad", !self.bad.is_empty());
+        let _ = self.chosen();
+        settings.show("skins-bad", !self.bad.is_empty() || !self.unmeasured.borrow().is_empty());
         if let Some(line) = settings.line_mut("skins-bad") {
             let why = |problem: &Problem| match problem {
                 Problem::TooNew => words::TOO_NEW[l].to_owned(),
                 Problem::Wrong(why) => why.clone(),
             };
-            line.what = self.bad.iter().map(|(id, problem)| format!("{id}: {}", why(problem))).collect::<Vec<_>>().join("\n");
+            let measure = |(file, wrong): &(PathBuf, Wrong)| {
+                let why = match wrong {
+                    Wrong::File(why) => why.clone(),
+                    Wrong::Unknown(name) => format!("{name}: {}", words::NO_SUCH_MEASURE[l]),
+                    Wrong::NoText(name) => format!("{name}: {}", words::NO_NAME[l]),
+                    Wrong::Beyond(name, least, most) => format!("{name}: {}", words::MEASURE_BETWEEN[l].replacen("{}", least, 1).replacen("{}", most, 1)),
+                };
+                format!("{}: {why}", file.display())
+            };
+            line.what = self.bad.iter().map(|(id, problem)| format!("{id}: {}", why(problem))).chain(self.unmeasured.borrow().iter().map(measure)).collect::<Vec<_>>().join("\n");
         }
         settings.show("skins-folder", self.folder.is_some());
         if let (Some(line), Some(folder)) = (settings.line_mut("skins-folder"), &self.folder) {
@@ -364,7 +386,7 @@ mod tests {
             return;
         }
         let looks = Looks::new(&[folder.clone()], vec![Plain::new("", "Usual", None)]);
-        assert!(looks.bad.is_empty() && looks.skins.len() == std::fs::read_dir(&folder).unwrap().count(), "{:?}", looks.bad);
+        assert!(looks.bad.is_empty() && looks.skins.len() == std::fs::read_dir(&folder).unwrap().flatten().filter(|one| one.path().is_dir()).count(), "{:?}", looks.bad);
         assert!(looks.skins.iter().all(|(id, _)| folder.join(id).join("LICENSE.txt").is_file() || !folder.join(id).join("icons").exists()), "icons say where they are from");
     }
 

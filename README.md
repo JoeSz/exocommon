@@ -32,6 +32,7 @@ all.page("general", "General", "general")
 | `src/looks.rs`, `src/skin.rs` | light and dark, the skins, the user's own colours |
 | `src/window.rs` | ties both together, as a macro: Slint makes its types anew in every program |
 | `build-help/` | one function for the `build.rs` of a program |
+| `skins/look.toml`, `src/measures.rs` | the measures of the look: how round, how high, what shadow. No program has to be compiled to change one |
 | `skins/` | the skins that all programs bring along: only here, no program has a copy. `tools/pack-skins.sh FOLDER` puts them beside a finished program |
 | `sample/` | the small program |
 

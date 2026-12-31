@@ -1,0 +1,152 @@
+# The look of all Exo programs, element by element: letters, heights, corners, shadows, strengths. To change something: put a file with this name and only the
+# lines that shall be different into the folder for your own skins (Settings / Appearance / More skins), then "Look again" there. Nothing has to be compiled.
+#
+# A skin can have such a file, too, beside its skin.toml: then it changes more than the colours. What you have written yourself counts more than the skin.
+#
+# The same words mean the same everywhere:
+#   letters   so many pixels larger than the usual letters of the program (-1: one smaller)
+#   row       the height: so many times the size of the letters
+#   round     the corners, in pixels
+#   shadow-…  how soft, how far to the right and down, in pixels
+# Pixels are those at 100 %. What is written here is what the programs have in them: without this file they look the same.
+
+# (Only in this file: it repeats what the programs have in them. So only what is changed below counts, and a skin can change the rest.)
+usual = true
+
+# What all elements have in common. (The usual size of the letters is a setting of each program, 14 at first.)
+[letters]
+# The name of a font that is installed. Empty: that of the system.
+font = ""
+# Small letters are so much smaller than the usual ones, and large ones so much larger.
+beside = 2
+# Between the lines of a text with several of them: 1.0 as the font has it, 1.2 a fifth more.
+line-height = 1.0
+
+# The colours themselves are those of the skin. What lies between them is mixed: so much of the text on the window (percent).
+[colour]
+# What only stands beside it, an explanation, the keys in a menu: in a light skin and in a dark one.
+quiet-light = 66
+quiet-dark = 58
+# A thin line between two things.
+line-light = 10
+line-dark = 7.2
+
+[button]
+letters = 0
+row = 2.0
+round = 6
+# How much it stands out from the window, and with the mouse on it (percent).
+strength = 12.5
+pointed = 19
+
+# Something to write in, a number, a choice.
+[field]
+letters = 0
+row = 2.0
+round = 6
+strength = 5.5
+
+# The menus at the top, those of the right mouse button, and the lists that open below a field.
+[menu]
+letters = -1
+row = 1.85
+round = 8
+entry-round = 6
+padding = 5
+least-width = 190
+# A menu inside a menu lies so far over the one it belongs to.
+overlap = 5
+# So that it stands out from the window: in a dark skin so much lighter, in a light one so much nearer to white (percent).
+lighter-dark = 6
+lighter-light = 80
+# The line around it: so much nearer to the text (percent).
+edge = 10
+# The entry below the mouse: so much of the accent colour (percent).
+chosen = 24
+shadow-blur = 8
+shadow-right = 1
+shadow-down = 3
+# How strong it is, in a light skin and in a dark one (percent).
+shadow-light = 28
+shadow-dark = 69
+
+# The pages of the settings.
+[page]
+# The name of a group, and an explanation: so many times the usual letters.
+heading = 1.1
+note = 0.87
+# Above and below each setting.
+gap = 8
+# Boxes and cards.
+round = 7
+
+# The list of the pages at the left.
+[side]
+letters = 0
+row = 2.2
+round = 7
+
+# The name of an icon, beside the mouse.
+[tip]
+letters = 0
+round = 6
+strength = 12.5
+
+# The short messages at the bottom of a window.
+[message]
+letters = 0
+row = 2.9
+round = 10
+shadow-blur = 18
+shadow-down = 5
+# How strong it is, in a light skin and in a dark one (percent).
+shadow-light = 38
+shadow-dark = 38
+
+# The buttons of a toolbar: only icons. Their height, the size of the icon and the room between them.
+[bar]
+row = 2.0
+icon = 1.25
+gap = 4
+round = 6
+# What is on or open, and what is below the mouse (percent).
+chosen = 12.5
+pointed = 5.5
+
+# The files that are open, and the like.
+[tab]
+letters = 0
+row = 2.0
+round = 6
+chosen = 12.5
+pointed = 5.5
+
+# The rows of a list: folders, files, conversations.
+[row]
+letters = 0
+row = 2.0
+round = 6
+# In a tree: so much further in with each step.
+deeper = 18
+chosen = 12.5
+pointed = 5.5
+
+# A part at the side of the window.
+[panel]
+strength = 4.5
+round = 7
+padding = 6
+
+# A model, a picture, a conversation as a box of its own.
+[card]
+strength = 6
+# The line around it (percent).
+edge = 12
+round = 7
+padding = 10
+shadow-blur = 8
+shadow-right = 1
+shadow-down = 3
+# How strong it is, in a light skin and in a dark one (percent).
+shadow-light = 22
+shadow-dark = 60

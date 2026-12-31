@@ -17,7 +17,7 @@ use slint::ComponentHandle;
 slint::include_modules!();
 exocommon::settings_window!(SettingsWindow);
 exocommon::tray_icon!();
-exocommon::common_look!(LookWindow);
+exocommon::common_look!(LookWindow, PartsWindow);
 
 const ICONS: [(&str, &str); 3] = [
     ("red", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#d9453d"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>"##),
@@ -105,7 +105,9 @@ fn main() {
         if language == "hu" {
             slint::select_bundled_translation("hu").expect("it is in the program");
         }
-        return pictures::look(&window, &looks, &PathBuf::from(folder));
+        pictures::look(&window, &looks, &PathBuf::from(&folder));
+        let _ = window.hide();
+        return pictures::parts(&PartsWindow::new().expect("no window possible"), &looks, &PathBuf::from(folder));
     }
     let looks = Rc::new(RefCell::new(looks));
     let mut all = if has("--ok") { Settings::with_ok(&language) } else { Settings::new(&language) };

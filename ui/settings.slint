@@ -14,6 +14,8 @@ import { Banner, ColorField, Order, Slider, Table, Ways } from "lists.slint";
 
 export { Exo, ExoColors, ExoColour, ExoEntry, ExoFound, ExoLine, ExoLook, ExoPage, ExoRow, ExoSkin, ExoWords }
 export { Banner, Slider, Ways }
+import { Card, ListRow, Panel, TabButton, ToolBar, ToolButton } from "parts.slint";
+export { Card, ListRow, Panel, TabButton, ToolBar, ToolButton }
 export { Badge, BrowseField, Button, Chevron, ChoiceBox, Cross, Head, Hint, KeysField, Line, LineEdit, LongText, MenuDress, More, Note, Pills, PlaceLine, Press, Progress, Say, Scroll, Setting, SpinBox, Switch, Tip, Toast, Toggle }
 
 component Buttons inherits HorizontalLayout {
@@ -312,7 +314,7 @@ component One inherits VerticalLayout {
     }
     // Opens the lines below it, or leads to another page.
     if root.line.kind == 20 || root.line.kind == 23: Rectangle {
-        border-radius: 7px;
+        border-radius: ExoLook.box-round;
         background: way.has-hover ? ExoLook.well : transparent;
         border-width: way.focused ? 2px : 0px;
         border-color: ExoLook.accent;
@@ -443,7 +445,7 @@ component One inherits VerticalLayout {
             bad: root.line.bad;
         }
         for folder[at] in root.line.many: Rectangle {
-            border-radius: 6px;
+            border-radius: ExoLook.round;
             background: ExoLook.well;
             HorizontalLayout {
                 padding-left: 9px;
@@ -493,7 +495,7 @@ component One inherits VerticalLayout {
             Rectangle {
                 width: 30px;
                 height: 30px;
-                border-radius: 7px;
+                border-radius: ExoLook.box-round;
                 background: ExoLook.well;
                 Image {
                     width: 18px;
@@ -656,7 +658,7 @@ component PageRow inherits Rectangle {
             root.came();
         }
     }
-    height: (root.page.first ? 21px : 0px) + ExoLook.size * 2.25;
+    height: (root.page.first ? 21px : 0px) + (ExoLook.size + Exo.measures.side-letters) * Exo.measures.side-row + 1px;
     if root.page.first: Rectangle {
         x: 11px;
         y: 10px;
@@ -666,8 +668,8 @@ component PageRow inherits Rectangle {
     }
     Rectangle {
         y: parent.height - self.height;
-        height: ExoLook.size * 2.2;
-        border-radius: 7px;
+        height: (ExoLook.size + Exo.measures.side-letters) * Exo.measures.side-row;
+        border-radius: Exo.measures.side-round;
         background: root.chosen ? ExoLook.raised : area.has-hover || arrow.has-hover ? ExoLook.well : transparent;
         accessible-role: list-item;
         accessible-label: root.page.title;
@@ -706,6 +708,7 @@ component PageRow inherits Rectangle {
             Say {
                 horizontal-stretch: 1;
                 text: root.page.title;
+                font-size: ExoLook.size + Exo.measures.side-letters;
                 overflow: elide;
             }
             if root.page.parent: VerticalLayout {
@@ -835,7 +838,7 @@ component PageList inherits Rectangle {
                     }
                     for one[at] in Exo.found: Rectangle {
                         height: ExoLook.size * 3;
-                        border-radius: 7px;
+                        border-radius: ExoLook.box-round;
                         background: area.has-hover ? ExoLook.well : transparent;
                         accessible-role: list-item;
                         accessible-label: one.name;

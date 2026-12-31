@@ -157,6 +157,12 @@ While the mouse stands on an icon without a text, its name is shown beside it. T
 
 All skins are in `skins/` of this package, for all programs together; no program keeps a copy. A new skin or a new icon is put in here. For a finished program: `bash ../exocommon/tools/pack-skins.sh FOLDER` (the folder in which the program is).
 
+## The measures of the look
+
+Font, letters, height, corners, shadow and strength of each element (buttons, fields, menus, the pages of the settings and their list, names of icons, messages) stand in `skins/look.toml`, with a remark for each value, not in the programs. A program only needs its `Looks`; it then uses the file in the folders of the skins, and nothing has to be compiled to change a value. The user can put a file of the same name with only a few lines into the folder for the own skins, and press "Look again" there. A skin can have a `look.toml` beside its `skin.toml`, too, and so change letters, heights, corners and shadows with the colours; what the user has written counts more. A value that cannot be used is named on that page, and the usual one counts.
+
+In a part of its own a program takes the same ones: `ExoLook.font`, `.button-size`, `.high`, `.round`, `.field-size`, `.field-high`, `.field-round`, `.box-round`, `.sheet`, `.edge`, or `Sheet { }` for something that opens above the window. (The colours are those of the skin.)
+
 ## The look of the other windows
 
 Letters, menus, buttons and short messages are the same in all programs.
@@ -212,7 +218,7 @@ exocommon::tray_icon!();
 all.common("general").tray(language, own.tray, Some(own.stays));       // both switches, "tray" and "tray-stays"; both on is the usual value (`tray_usually` for off)
     .tray_look(language, &own.tray_look, own.tray)                     // "tray-look": one of exocommon::tray::LOOKS
     .windows(language, own.windows, own.tray);                         // "windows": several at once; with the icon there is one, which comes up from there
-let svg = exocommon::tray::dressed(&own.tray_look, system_dark, exocommon::tray::VIEWER, COLOURED);   // lines in one colour, or the coloured icon
+let svg = exocommon::tray::dressed(&own.tray_look, exocommon::tray::on_dark(system_dark), exocommon::tray::VIEWER, COLOURED);   // lines in one colour, or the coloured icon
 let mut icon = ExoTrayIcon::new("ExoAgent", &own.language, |what| match what { Tray::Window => …, Tray::Chosen(key) => …, Tray::Quit => … });
 icon.show(own.tray, picture)?;                                         // again after every change; exocommon::tray::dotted(svg, Some(colour)) puts a dot on it
 icon.entries(vec![Entry::new("", "2 at work"), Entry::new("new", "New chat")]);   // without a key: only a text
@@ -221,6 +227,29 @@ icon.now("2 at work");                                                 // when t
 ```
 
 When the window is closed: only hide it if `exocommon::tray::place()` says that the desktop has a place for the icon. Otherwise nobody could find the program again; then call `slint::quit_event_loop()`.
+
+## The parts of a window
+
+```slint
+import { ToolBar, ToolButton, TabButton, ListRow, Panel, Card } from "@exo/settings.slint";
+
+ToolBar { ToolButton { name: @tr("Open"); icon: …; chosen: …; badge: "3"; clicked => { … } } }
+TabButton { title: "cart.php"; icon: …; chosen: …; unsaved: …; close-name: @tr("Close"); clicked => { … } closed => { … } }
+Panel { ListRow { title: "src"; icon: …; coloured: …; deep: 1; note: "4 KB"; chosen: …; clicked => { … } opened => { … } } }
+Card { name: "…"; presses: true; chosen: …; clicked => { … } /* what the program wants */ }
+```
+
+What is in a panel or a card stays with the program. `coloured`: an icon of a skin, in its own colours. `opened`: a double click. For a menu of the right mouse button a `ContextMenuArea` is put around it.
+
+## Trying a look without compiling
+
+```bash
+tools/try-look.sh build              # once
+tools/try-look.sh pictures FOLDER    # after every change of a .slint file or of look.toml
+tools/try-look.sh window             # follows every change at once
+```
+
+The programs themselves still have to be compiled to take over a changed .slint file; for look.toml they do not.
 
 ## Trying it
 
