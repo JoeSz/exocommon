@@ -1,6 +1,21 @@
 //! The keys of an entry of a menu. Slint knows them only in the menu bar; in all other menus they stand in the title: behind a tab, or in brackets as the
 //! programs had it before ("Copy (Ctrl+C)"). The menu shows them in a column of their own.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static INSIDE: AtomicBool = AtomicBool::new(cfg!(windows));
+
+/// The menus of this program are drawn inside its window, and not as windows of their own: so with "winit" (always on Windows), not with Qt. Slint does not tell which of the two it has
+/// taken. A program that chooses winit on Linux says it here; then a menu is never higher than the window, and is scrolled.
+pub fn inside() {
+    INSIDE.store(true, Ordering::Relaxed);
+}
+
+#[doc(hidden)]
+pub fn are_inside() -> bool {
+    INSIDE.load(Ordering::Relaxed) || std::env::var("SLINT_BACKEND").is_ok_and(|name| name.starts_with("winit"))
+}
+
 const KEYS: [&str; 40] = [
     "ctrl", "strg", "alt", "altgr", "shift", "umschalt", "meta", "super", "win", "cmd", "del", "entf", "delete", "ins", "einfg", "insert", "enter", "return", "eingabe", "esc", "escape", "tab", "space", "szóköz", "leertaste", "leer", "home", "pos1",
     "end", "ende", "pgup", "pgdn", "pageup", "pagedown", "bild↑", "bild↓", "backspace", "print", "druck", "pause",

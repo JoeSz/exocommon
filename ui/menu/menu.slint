@@ -42,10 +42,39 @@ export component MenuBarItem {
 }
 
 export component MenuBar inherits Rectangle {
+    // Asked by Slint's part (README-exo.md) before a menu of it opens: `below`: where the bar ends in the window.
+    public function opens(below: length) {
+        ExoMenu.under-bar = below;
+    }
     min-height: row.min-height;
     row := HorizontalLayout {
         alignment: start;
         @children
+    }
+}
+
+// At the upper or lower edge of a menu that is higher than its window: there is more. The mouse on it moves the entries.
+component MoreEntries inherits Rectangle {
+    in property <bool> down;
+    callback go();
+    height: 16px;
+    background: ExoMenu.sheet;
+    Path {
+        width: 10px;
+        height: 6px;
+        viewbox-width: 10;
+        viewbox-height: 6;
+        stroke: touch.has-hover ? ExoMenu.text : ExoMenu.quiet;
+        stroke-width: 1.6px;
+        commands: root.down ? "M 1 1 L 5 5 L 9 1" : "M 1 5 L 5 1 L 9 5";
+    }
+    touch := TouchArea { }
+    Timer {
+        interval: 30ms;
+        running: touch.has-hover;
+        triggered => {
+            root.go();
+        }
     }
 }
 
@@ -60,7 +89,26 @@ export component MenuFrame inherits Rectangle {
     property <length> beside: root.blur + ExoMenu.measures.menu-shadow-right;
     property <length> below: root.blur + ExoMenu.measures.menu-shadow-down;
     min-width: max(ExoMenu.measures.menu-least-width, rows.min-width) + root.beside;
-    min-height: rows.min-height + root.below;
+    // Never higher than there is room; what does not fit is scrolled. The room is kept as it was when the menu opened.
+    property <length> kept-room;
+    property <length> room: root.kept-room > 0px ? root.kept-room : max(ExoMenu.room() - ExoMenu.under-bar, 100px);
+    property <length> rest: max(rows.min-height - view.height, 0px);
+    min-height: min(rows.min-height + root.below, root.room);
+    init => {
+        root.kept-room = root.room;
+        ExoMenu.under-bar = 0px;
+    }
+    function move-by(way: length) {
+        view.viewport-y = clamp(view.viewport-y + way, -root.rest, 0px);
+    }
+    // For Slint's part: the entry that was chosen with the keys comes into sight, also beside the arrows at the edges.
+    public function show-entry(top: length, high: length) {
+        if (top + view.viewport-y < 16px) {
+            root.move-by(16px - top - view.viewport-y);
+        } else if (top + high + view.viewport-y > view.height - 16px) {
+            root.move-by(view.height - 16px - top - high - view.viewport-y);
+        }
+    }
     // It begins further in than the menu: so nothing of it is cut off at the left and above.
     Rectangle {
         x: root.blur;
@@ -85,9 +133,35 @@ export component MenuFrame inherits Rectangle {
         border-width: 1px;
         border-radius: ExoMenu.measures.menu-round;
         clip: true;
-        rows := VerticalLayout {
-            padding: ExoMenu.measures.menu-padding;
-            @children
+        view := Flickable {
+            // (Only the wheel: with the mouse button an entry is chosen.)
+            interactive: false;
+            width: 100%;
+            height: 100%;
+            viewport-width: self.width;
+            viewport-height: max(rows.min-height, self.height);
+            rows := VerticalLayout {
+                width: view.width;
+                padding: ExoMenu.measures.menu-padding;
+                @children
+            }
+        }
+        if view.viewport-y < -0.5px: MoreEntries {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            go => {
+                root.move-by(7px);
+            }
+        }
+        if view.viewport-y > 0.5px - root.rest: MoreEntries {
+            x: 1px;
+            y: parent.height - self.height - 1px;
+            width: parent.width - 2px;
+            down: true;
+            go => {
+                root.move-by(-7px);
+            }
         }
     }
 }

@@ -178,6 +178,11 @@ export global ExoMenu {
     out property <color> sheet: root.dark ? root.window.mix(root.text, 1 - root.measures.menu-lighter-dark / 100) : root.window.mix(#ffffff, 1 - root.measures.menu-lighter-light / 100);
     out property <color> edge: root.raised.mix(root.text, 1 - root.measures.menu-edge / 100);
     out property <color> shadow: #000000.with-alpha((root.dark ? root.measures.menu-shadow-dark : root.measures.menu-shadow-light) / 100);
+    // How high a menu may be: where menus are drawn inside the window (Windows), as high as the window. (src/menus.rs; until `exo_dress` was called, any height.)
+    pure callback room() -> length;
+    room() => { 100000px }
+    // The lower edge of the menu bar whose menu is just opened: that menu stays below it. The menu takes it back to 0.
+    in-out property <length> under-bar;
     // The name of an entry and its keys, out of its title: src/menus.rs. (Until `exo_dress` was called: the title as it is.)
     pure callback name(string) -> string;
     pure callback keys(string) -> string;

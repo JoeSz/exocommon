@@ -175,6 +175,7 @@ Letters, menus, buttons and short messages are the same in all programs.
 exocommon::common_look!(MainWindow, AboutWindow);
 fn main() {
     exocommon::own_menus();                                              // Windows: otherwise the system draws the menus
+    // (Only if the program chooses "winit" on Linux itself: exocommon::menus::inside();)
     …
     window.exo_dress(&looks.colors(system_dark), own.letters);           // at the start, and after every change
     settings.letters(own.letters);                                       // the settings window
@@ -243,7 +244,7 @@ What is in a panel or a card stays with the program. `coloured`: an icon of a sk
 
 ## Where the settings are
 
-Beside the program, in all of them alike: `exocommon::place::choose`, see [new-in-0.6.2.md](new-in-0.6.2.md).
+Beside the program, in all of them alike: `exocommon::place::choose`, see [new-in-0.6.2.md](new-in-0.6.2.md). (A part without a window takes the package `exocommon-place` alone.)
 
 ## Trying a look without compiling
 

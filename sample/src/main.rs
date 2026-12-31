@@ -80,6 +80,7 @@ fn main() {
     exocommon::own_menus();
     if value("--pictures").is_some() || value("--look").is_some() {
         pictures::without_a_screen();
+        exocommon::menus::inside();
     }
     let language = value("--lang").unwrap_or_default();
     let window = value("--look").is_none().then(|| SettingsWindow::new().expect("no window possible"));

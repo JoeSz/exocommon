@@ -62,7 +62,8 @@ fn decide(folder: &Path, beside: &str, user: &Path, mark: &str, writable: bool) 
     if there(&own) || (writable && !there(user)) { own } else { user.to_path_buf() }
 }
 
-fn can_write(folder: &Path) -> bool {
+/// Whether a program can keep something in this folder.
+pub fn can_write(folder: &Path) -> bool {
     // Not where the system has its programs, even if somebody works as root. And a bundle of the Mac stays as it was signed.
     let of_the_system = ["/usr", "/bin", "/sbin", "/app", "/nix"].iter().any(|place| folder.starts_with(place));
     if cfg!(target_os = "macos") || (cfg!(unix) && of_the_system) {

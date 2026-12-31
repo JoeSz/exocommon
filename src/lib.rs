@@ -14,7 +14,6 @@ pub mod measures;
 pub mod menus;
 pub mod near;
 mod panel;
-pub mod place;
 pub mod settings;
 pub mod skin;
 pub mod tray;
@@ -30,6 +29,7 @@ pub fn own_menus() {
     }
 }
 
+pub use exocommon_place as place;
 pub use looks::{Heard, Looks, Plain, Sample};
 pub use settings::{CardSize, Colour, Entry, Event, Kind, Line, Run, Settings, SkinCard, Value};
 pub use tray::Tray;

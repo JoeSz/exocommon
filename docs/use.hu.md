@@ -175,6 +175,7 @@ A betűk, a menük, a gombok és a rövid üzenetek minden programban egyformák
 exocommon::common_look!(MainWindow, AboutWindow);
 fn main() {
     exocommon::own_menus();                                              // Windows: különben a rendszer rajzolja a menüket
+    // (Csak ha a program Linuxon maga választja a "winit"-et: exocommon::menus::inside();)
     …
     window.exo_dress(&looks.colors(system_dark), own.letters);           // induláskor és minden változás után
     settings.letters(own.letters);                                       // a beállítások ablaka

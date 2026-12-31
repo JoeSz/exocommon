@@ -1,0 +1,10 @@
+# Where a program keeps its settings. A package of its own without any other, so that also a program without a window can use it; `exocommon::place` is the same.
+[package]
+name = "exocommon-place"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false

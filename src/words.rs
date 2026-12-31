@@ -84,7 +84,7 @@ pub(crate) const TRAY: [[&str; 3]; 4] = [
 ];
 
 pub(crate) const TRAY_LOOK: [[&str; 3]; 2] = [
-    ["Icon beside the clock", "Symbol neben der Uhr", "Az óra melletti ikon"],
+    ["Colour of that icon", "Farbe dieses Symbols", "Ennek az ikonnak a színe"],
     ["Only for this icon: the skin, and light or dark in the program, do not change it.", "Nur für dieses Symbol: Der Skin und hell oder dunkel im Programm ändern es nicht.", "Csak erre az ikonra vonatkozik: a skin és a program világos vagy sötét beállítása nem hat rá."],
 ];
 pub(crate) const TRAY_LOOKS: [[&str; 3]; 4] = [

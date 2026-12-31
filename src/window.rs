@@ -44,6 +44,12 @@ macro_rules! common_look {
                 exo.set_measures($crate::__exo_measures!());
                 let menu = self.global::<ExoMenu>();
                 menu.set_measures($crate::__exo_measures!());
+                // (Asked whenever a menu opens: the window may have another size by then.)
+                let window = self.as_weak();
+                menu.on_room(move || match window.upgrade() {
+                    Some(window) if $crate::menus::are_inside() => window.window().size().to_logical(window.window().scale_factor()).height,
+                    _ => 100_000.0,
+                });
                 menu.on_name(|title| $crate::menus::entry(&title).0.into());
                 menu.on_keys(|title| $crate::menus::entry(&title).1.into());
             }

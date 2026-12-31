@@ -1176,8 +1176,9 @@ dependencies = [
 
 [[package]]
 name = "exocommon"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
+ "exocommon-place",
  "flate2",
  "serde",
  "toml",
@@ -1186,11 +1187,15 @@ dependencies = [
 
 [[package]]
 name = "exocommon-build"
-version = "0.6.2"
+version = "0.6.3"
+
+[[package]]
+name = "exocommon-place"
+version = "0.6.3"
 
 [[package]]
 name = "exocommon-sample"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "exocommon",
  "exocommon-build",

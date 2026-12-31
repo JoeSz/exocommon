@@ -13,6 +13,8 @@ export component PopupMenuImpl inherits Window {
     // `y` position of the currently highlighted menu entry
     property <length> current-highlight-y-pos;
     property <int> current-open: -1;
+    // Exo: the entry was chosen with the keys, not with the mouse (README-exo.md).
+    property <bool> with-keys;
     property <length> px: 1rem / 14;
 
     callback sub-menu(menu-entry: MenuEntry) -> [MenuEntry];
@@ -30,12 +32,16 @@ export component PopupMenuImpl inherits Window {
 
                 changed is-current => {
                     if self.is-current {
+                        if root.with-keys {
+                            frame.show-entry(self.y, self.height);
+                        }
                         current-highlight-y-pos = self.absolute-position.y - root.absolute-position.y;
                     }
                 }
 
                 set-current => {
                     focus-scope.focus();
+                    root.with-keys = false;
                     root.current-highlight = index;
                     open-sub-menu-after-timeout.running = true;
                 }
@@ -78,6 +84,7 @@ export component PopupMenuImpl inherits Window {
 
         key-pressed(event) => {
             open-sub-menu-after-timeout.running = false;
+            root.with-keys = true;
 
             if event.text == Key.UpArrow {
                 if current-highlight < 1 {
@@ -176,6 +183,7 @@ export component MenuBarImpl {
                 } else {
                     last-open-entry-index = idx;
                     context-menu.entries = root.sub-menu(entry);
+                    base.opens(root.absolute-position.y + root.height);
                     context-menu.show({ x: e.x, y: root.height });
                 }
             }

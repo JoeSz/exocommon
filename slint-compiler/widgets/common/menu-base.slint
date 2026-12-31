@@ -66,6 +66,8 @@ export component MenuBarBase inherits Rectangle {
     in property <LayoutAlignment> alignment <=> layout.alignment;
     in property <length> min-layout-height;
     in property <length> horizontal-padding;
+    // Exo: README-exo.md
+    public function opens(below: length) { }
 
     min-height: max(root.min-layout-height, layout.min-height);
 
@@ -82,6 +84,7 @@ export component MenuFrameBase inherits Rectangle {
     // Exo: README-exo.md
     out property <length> sub-menu-over;
     out property <length> sub-menu-above;
+    public function show-entry(top: length, high: length) { }
     in property <length> spacing <=> layout.spacing;
     in property <length> layout-min-width;
     in property <length> margin;

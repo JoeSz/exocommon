@@ -71,6 +71,60 @@ pub fn look(window: &LookWindow, looks: &exocommon::Looks, folder: &Path) {
         println!("chosen in the menu: {}", window.get_chosen());
         assert_eq!(window.get_chosen(), "open");
     }
+    low(window, &measures, folder);
+}
+
+/// A window that is lower than its menu: everything in it can be reached, with the keys, with the wheel, and with the arrow at its edge; and the menu of the menu bar stays below the bar.
+fn low(window: &LookWindow, measures: &exocommon::measures::Measures, folder: &Path) {
+    window.window().set_size(PhysicalSize::new(860, 170));
+    let send = |event: WindowEvent| window.window().dispatch_event(event);
+    let click = |position: LogicalPosition| {
+        for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button: PointerEventButton::Left }, WindowEvent::PointerReleased { position, button: PointerEventButton::Left }] {
+            send(event);
+        }
+        wait(100);
+    };
+    let key = |key: slint::platform::Key| {
+        send(WindowEvent::KeyPressed { text: key.into() });
+        send(WindowEvent::KeyReleased { text: key.into() });
+        wait(60);
+    };
+    let row = (18.0 + measures.menu_letters) * measures.menu_row;
+    let last = LogicalPosition::new(450.0, 170.0 - measures.menu_shadow_blur - measures.menu_shadow_down - measures.menu_padding - row / 2.0);
+    let open = || {
+        window.set_chosen("".into());
+        window.invoke_open_menu(380.0, 60.0);
+        wait(450);
+    };
+    open();
+    write(window, &folder.join("low-1-opened.png"));
+    // Up from the first one is the last one.
+    key(slint::platform::Key::UpArrow);
+    write(window, &folder.join("low-2-keys.png"));
+    key(slint::platform::Key::Return);
+    assert_eq!(window.get_chosen(), "bin", "the last entry with the keys");
+    open();
+    for _ in 0..12 {
+        send(WindowEvent::PointerScrolled { position: LogicalPosition::new(450.0, 80.0), delta_x: 0.0, delta_y: -60.0 });
+    }
+    wait(300);
+    write(window, &folder.join("low-3-wheel.png"));
+    click(last);
+    assert_eq!(window.get_chosen(), "bin", "the last entry after the wheel");
+    open();
+    send(WindowEvent::PointerMoved { position: LogicalPosition::new(450.0, 170.0 - measures.menu_shadow_blur - measures.menu_shadow_down - 8.0) });
+    wait(2500);
+    write(window, &folder.join("low-4-arrow.png"));
+    click(last);
+    assert_eq!(window.get_chosen(), "bin", "the last entry after the arrow at the edge");
+    // The menu bar: the one of "File" is short, so the window is made lower still.
+    window.window().set_size(PhysicalSize::new(860, 95));
+    window.set_chosen("".into());
+    click(LogicalPosition::new(20.0, 12.0));
+    wait(400);
+    write(window, &folder.join("low-5-bar.png"));
+    key(slint::platform::Key::Escape);
+    window.window().set_size(PhysicalSize::new(860, 560));
 }
 
 /// The parts of a window, light and dark; a tab and a row are chosen, and a cross and a card pressed with the mouse.
