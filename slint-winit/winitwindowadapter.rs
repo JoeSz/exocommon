@@ -698,7 +698,9 @@ impl WinitWindowAdapter {
         let component = ItemTreeRc::borrow_pin(&component_rc);
         let scale_factor = runtime_window.scale_factor() as f64;
         let layout_info_h = component.as_ref().layout_info(Orientation::Horizontal);
-        let width = round_up_logical(layout_info_h.preferred_bounded() as f64, scale_factor);
+        // (Exo: as in update_window_properties, a maximum below the minimum does not count.)
+        let bounded = |info: corelib::layout::LayoutInfo| if info.max < info.min { info.preferred.max(info.min) } else { info.preferred_bounded() };
+        let width = round_up_logical(bounded(layout_info_h) as f64, scale_factor);
         let layout_info_v = match runtime_window.window_item() {
             // The height may depend on the width, so query it at the preferred width. Restore
             // the width afterwards: it may hold a size set explicitly before the window is shown.
@@ -711,7 +713,7 @@ impl WinitWindowAdapter {
             }
             None => component.as_ref().layout_info(Orientation::Vertical),
         };
-        let height = round_up_logical(layout_info_v.preferred_bounded() as f64, scale_factor);
+        let height = round_up_logical(bounded(layout_info_v) as f64, scale_factor);
         let size = winit::dpi::LogicalSize::new(width as Coord, height as Coord);
         (size.width > 0 as Coord && size.height > 0 as Coord).then_some(size)
     }
@@ -2336,7 +2338,14 @@ impl WindowAdapter for WinitWindowAdapter {
             return;
         }
 
-        let new_constraints = properties.layout_constraints();
+        let mut new_constraints = properties.layout_constraints();
+        // Exo: something small that lies over the window and comes and goes (a message, a hint) can make the maximum of the whole window smaller than its minimum. Taken at
+        // its word the window would open as small as possible, and would shrink again under the hands of the user.
+        if let (Some(min), Some(max)) = (new_constraints.min, new_constraints.max)
+            && (max.width < min.width || max.height < min.height)
+        {
+            new_constraints.max = None;
+        }
         if new_constraints == self.constraints.get() {
             return;
         }

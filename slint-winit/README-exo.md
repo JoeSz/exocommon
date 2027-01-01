@@ -1,4 +1,4 @@
-# A copy of i-slint-backend-winit 1.19.1, with one change
+# A copy of i-slint-backend-winit 1.19.1, with two changes
 
 On Windows (without Qt) Slint draws a menu inside the window of the program: it cannot be larger than that window. In other programs a menu is a small window of its own that may hang out, and
 only the screen ends it. This copy does it in the same way, for menus only; all other lists stay in the window. On Linux nothing changes.
@@ -9,6 +9,9 @@ only the screen ends it. This copy does it in the same way, for menus only; all 
 - `winitwindowadapter.rs`, `event_loop.rs`, `lib.rs`, `Cargo.toml`: where the two are called; each place says "Exo" or `own_menus`
 
 The window of the program stays the active one while a menu is open; its keys are handed to the menu. The menu closes when another window becomes active, or this one is moved or its title bar clicked.
+
+Second (0.8.3): a window whose maximum is smaller than its minimum has no maximum. Something small that lies over the window (a message, a hint) can lead to that; then the window opened as small as
+possible, and became so small again whenever its content changed, whatever the user had made of it. In `winitwindowadapter.rs`, two places that say "Exo".
 
 Left out: `tests`, and what `Cargo.toml` says about them. Everything else is as it was published by SixtyFPS GmbH; its licences are in `LICENSES`. The Exo programs use it under the GPL 3.
 

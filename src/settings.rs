@@ -1221,6 +1221,11 @@ impl<'a> Maker<'a> {
         self.add(Kind::Buttons, key, name, what, Value::None).buttons(&[label])
     }
 
+    /// Something that is only told: a name, and what there is to say about it. (With `level` a bar below it.)
+    pub fn line(self, key: &str, name: impl Into<String>, what: impl Into<String>) -> Self {
+        self.add(Kind::Buttons, key, name, what, Value::None)
+    }
+
     /// `on` None: it has no switch.
     pub fn item(mut self, key: &str, icon: &str, name: impl Into<String>, what: impl Into<String>, on: Option<bool>) -> Self {
         self = self.add(Kind::Item, key, name, what, on.map_or(Value::None, Value::On));

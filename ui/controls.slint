@@ -124,6 +124,13 @@ export component Scroll inherits Rectangle {
     in-out property <length> offset <=> flick.content-y;
     // So high is what is in it.
     in property <length> long;
+    // (Made larger, or with less in it: it does not stay scrolled to where there is nothing any more.)
+    property <length> lowest: min(0px, root.height - root.long);
+    changed lowest => {
+        if (flick.content-y < root.lowest) {
+            flick.content-y = root.lowest;
+        }
+    }
     clip: true;
     flick := Flickable {
         width: 100%;
