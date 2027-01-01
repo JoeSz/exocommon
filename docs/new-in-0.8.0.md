@@ -63,6 +63,9 @@ data. ExoAgent 0.12.0 has it already; now it is here for all of them.
    It works in a window with "OK", too (0.8.2): its lines count at once, and are not kept or taken back with the others.
    `Pressed::Restart`: the program ends and starts itself again (`exocommon::place::program_file()`).
 6. For trials: a variable of its own as before, then `Storage::in_one(&KEEPS, &folder)`.
+   Who has variables of its own for more than one folder takes `Bases::of_system()`, changes what is different, and gives it to `Storage::open_at` (0.8.4). A part of a program that
+   only looks where things are (the way to a server, for example) calls `let_go()`: then it is not in the way of a move. ExoAgent uses this storage since 0.15, and moves at once
+   with `Storage::change`, because its core knows when nothing is being written.
 
 ## What each one has today, and where it would go
 

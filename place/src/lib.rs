@@ -64,13 +64,19 @@ fn decide(folder: &Path, beside: &str, user: &Path, mark: &str, writable: bool) 
     if there(&own) || (writable && !there(user)) { own } else { user.to_path_buf() }
 }
 
-/// Whether a program can keep something in this folder.
+/// Whether a program may keep something beside itself, if this is its folder. (For a folder that the user has chosen: [`takes_files`].)
 pub fn can_write(folder: &Path) -> bool {
-    // Not where the system has its programs, even if somebody works as root. And a bundle of the Mac stays as it was signed.
+    may_be_beside(folder, cfg!(target_os = "macos")) && takes_files(folder)
+}
+
+/// Not where the system has its programs, even if somebody works as root. And a bundle of the Mac stays as it was signed.
+fn may_be_beside(folder: &Path, mac: bool) -> bool {
     let of_the_system = ["/usr", "/bin", "/sbin", "/app", "/nix"].iter().any(|place| folder.starts_with(place));
-    if cfg!(target_os = "macos") || (cfg!(unix) && of_the_system) {
-        return false;
-    }
+    !(mac || (cfg!(unix) && of_the_system))
+}
+
+/// Whether files can be written into this folder: it is tried, and nothing is left of that.
+pub fn takes_files(folder: &Path) -> bool {
     let probe = folder.join(format!(".exo-{}.probe", std::process::id()));
     std::fs::write(&probe, b"").is_ok() && std::fs::remove_file(&probe).is_ok()
 }
@@ -126,7 +132,9 @@ mod tests {
         assert_eq!(of_image(path("/opt/exo/exomotion"), image(), Some(path("/tmp/.mount_1"))), path("/opt/exo/exomotion"), "that of another program");
         assert!(program_file().is_file());
         let all = folder("write");
-        assert!(can_write(&all) && !can_write(&all.join("not there")));
+        assert!(takes_files(&all) && !takes_files(&all.join("not there")) && !can_write(&all.join("not there")));
+        assert_eq!(can_write(&all), !cfg!(target_os = "macos"));
+        assert!(may_be_beside(&all, false) && !may_be_beside(&all, true), "the bundle of a Mac stays as it was signed");
         assert_eq!(std::fs::read_dir(&all).unwrap().count(), 1, "nothing is left of the trial");
         std::fs::remove_dir_all(all).unwrap();
     }

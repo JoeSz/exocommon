@@ -128,6 +128,13 @@ pub enum Told {
 /// How far a copy is, in bytes: done, and all of it.
 pub type Progress<'a> = &'a mut dyn FnMut(u64, u64);
 
+/// (For messages about mistakes: only the two places.)
+impl fmt::Debug for Storage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Storage({}, {})", self.settings.display(), self.data.display())
+    }
+}
+
 pub struct Storage {
     program: &'static Program,
     bases: Bases,
@@ -145,17 +152,20 @@ pub struct Storage {
     pub told: Vec<Told>,
 }
 
+/// The folders of this computer from which everything follows.
 #[derive(Debug, Clone)]
-struct Bases {
-    home: PathBuf,
-    config: PathBuf,
-    data: PathBuf,
-    /// The folder in which the program is.
-    program: Option<PathBuf>,
+pub struct Bases {
+    pub home: PathBuf,
+    /// ~/.config, %APPDATA%
+    pub config: PathBuf,
+    /// ~/.local/share, %LOCALAPPDATA%
+    pub data: PathBuf,
+    /// The folder in which the program is. None: nothing is kept beside it.
+    pub program: Option<PathBuf>,
     /// For what is there only while a program runs.
-    running: PathBuf,
+    pub running: PathBuf,
     /// The common folder of all AI programs, if the computer has one.
-    ai: Option<PathBuf>,
+    pub ai: Option<PathBuf>,
 }
 
 /// What scripts have set (AI_ROOT, AI_MODELS), or the usual place, in which the models, Ollama, LM Studio and others have a folder each. Only if it is there.
@@ -164,7 +174,7 @@ fn ai_folder(root: Option<PathBuf>, models: Option<PathBuf>, home: &Path) -> Opt
 }
 
 impl Bases {
-    fn of_system() -> Bases {
+    pub fn of_system() -> Bases {
         let home = std::env::home_dir().unwrap_or_default();
         let config = crate::user_folder("").components().collect();
         let set = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
@@ -205,11 +215,26 @@ impl Storage {
         Storage::begin(program, Bases::of_system(), None, Duration::ZERO)
     }
 
+    /// With folders that the program names itself: for one that has variables of its own for trials. `progress`: none, and nothing is moved, as with `open_only`.
+    pub fn open_at(program: &'static Program, bases: Bases, progress: Option<Progress>) -> Storage {
+        Storage::begin(program, bases, progress, Duration::ZERO)
+    }
+
+    /// It does not count as open any more: for a part of a program that only looks where things are, and never writes there.
+    pub fn let_go(&mut self) {
+        self._open = None;
+    }
+
     /// Both in one folder, and nothing is chosen or brought: for trials.
     pub fn in_one(program: &'static Program, folder: &Path) -> Storage {
         let folder = folder.to_owned();
         let bases = Bases { home: folder.clone(), config: folder.clone(), data: folder.clone(), program: None, running: folder.clone(), ai: None };
         Storage { program, bases, beside: None, file: folder.join(FILE), chosen: BTreeMap::new(), settings: folder.clone(), secret: folder.clone(), data: folder, stays: vec![], _open: None, told: vec![] }
+    }
+
+    /// places.toml, in which stands what the user has chosen.
+    pub fn kept_in(&self) -> &Path {
+        &self.file
     }
 
     pub fn settings(&self) -> &Path {
@@ -556,8 +581,12 @@ impl Storage {
 
     fn check(&self, kind: Kind, choice: &str, along: bool) -> Result<(PathBuf, Vec<Pair>), Trouble> {
         let to = self.place_of(kind, choice)?;
+        // (What holds for the folder of the program does not hold for one that the user names: on a Mac nothing is kept beside the program, but anywhere else.)
+        if choice == "beside" && !self.bases.program.as_deref().is_some_and(crate::can_write) {
+            return Err(Trouble::ReadOnly(to));
+        }
         fs::create_dir_all(&to).map_err(|error| Trouble::Failed(to.clone(), error.to_string()))?;
-        if !crate::can_write(&to) {
+        if !crate::takes_files(&to) {
             return Err(Trouble::ReadOnly(to));
         }
         if !along {
@@ -1203,6 +1232,25 @@ mod tests {
         all.later(Kind::Data, "user", false).unwrap();
         all.not_later(Kind::Data).unwrap();
         assert_eq!(trial.open(&BROWSER).data(), disk);
+    }
+
+    /// Without a folder beside the program, as it is on a Mac: so this one says the same on every system.
+    #[test]
+    fn another_folder_can_be_chosen_on_every_system() {
+        let trial = Trial::new("named");
+        trial.write("config/exo/browser/settings.json", "a");
+        trial.write("share/exo/browser/index.db", "one");
+        let mut bases = trial.open(&BROWSER).bases.clone();
+        bases.program = None;
+        let mut all = Storage::begin(&BROWSER, bases.clone(), Some(&mut |_, _| ()), Duration::ZERO);
+        let disk = trial.at("disk/mine");
+        assert!(matches!(all.later(Kind::Data, "beside", true), Err(Trouble::ReadOnly(_))));
+        all.later(Kind::Data, disk.to_str().unwrap(), true).unwrap();
+        drop(all);
+        let mut all = Storage::begin(&BROWSER, bases, Some(&mut |_, _| ()), Duration::ZERO);
+        assert_eq!((all.data(), trial.read("disk/mine/index.db")), (disk.as_path(), "one".to_owned()));
+        all.change(Kind::Data, "user", false, &mut |_, _| ()).unwrap();
+        assert_eq!(all.data(), trial.at("share/exo/browser"));
     }
 
     #[test]
