@@ -21,3 +21,7 @@
 
 Two faults of 0.7.0, found by ExoMotion: the menus were too narrow (long names and the keys were cut off), and without any usual font in the system the program ended when a menu was opened. Now they are as wide
 as their longest entry again, and without a font the menu lies inside the window as in 0.6.3.
+
+## 0.7.2
+
+An entry whose inner menu is open keeps its colour (on Linux with Qt it was lost sometimes, seen by the owner in ExoMotion); the arrow keys go on from it. On all systems.

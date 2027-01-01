@@ -28,7 +28,8 @@ export component PopupMenuImpl inherits Window {
         frame := MenuFrame {
             for entry[index] in entries: MenuItem {
                 entry: entry;
-                is-current: current-highlight == index;
+                // Exo: as long as its inner menu is open an entry stays chosen, also while the mouse is in there (README-exo.md).
+                is-current: current-highlight == index || (current-highlight < 0 && current-open == index);
 
                 changed is-current => {
                     if self.is-current {
@@ -85,6 +86,10 @@ export component PopupMenuImpl inherits Window {
         key-pressed(event) => {
             open-sub-menu-after-timeout.running = false;
             root.with-keys = true;
+            // Exo: the keys go on from there.
+            if current-highlight < 0 && current-open >= 0 {
+                current-highlight = current-open;
+            }
 
             if event.text == Key.UpArrow {
                 if current-highlight < 1 {

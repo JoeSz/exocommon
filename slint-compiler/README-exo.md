@@ -1,4 +1,4 @@
-# A copy of i-slint-compiler 1.19.1, with two changes
+# A copy of i-slint-compiler 1.19.1, with three changes
 
 Slint puts a menu inside a menu exactly beside the one it belongs to, and that cannot be set from outside. In Windows and in most programs it lies a little over it,
 so that one sees that both belong together. This copy lets the frame of the menu say how far (`sub-menu-over`, `sub-menu-above`):
@@ -9,6 +9,9 @@ so that one sees that both belong together. This copy lets the frame of the menu
 Second (0.6.3): on Windows a menu is drawn inside the window, and what did not fit into a low window could not be reached. Now the frame of the menu is told where the menu bar ends
 (`opens`), and which entry was chosen with the keys (`show-entry`); so it can stay below the bar and scroll. In the same two files. Without this copy a menu is scrolled with the wheel and the
 arrows at its edges, too, but it can cover the menu bar, and the keys do not scroll it.
+
+Third (0.7.2): when the inner menu opened as a window of its own, the mouse left the outer one for a moment, and the entry it belongs to lost its colour until the mouse was moved again. Now it stays
+chosen as long as its menu is open. In `menus.slint`.
 
 Left out: `tests`, `benches`, and what `Cargo.toml` says about them. Everything else is as it was published by SixtyFPS GmbH; its licences are in `LICENSES`. The Exo programs
 use it under the GPL 3.

@@ -64,6 +64,10 @@ pub fn look(window: &LookWindow, looks: &exocommon::Looks, folder: &Path) {
         send(WindowEvent::PointerReleased { position: inside, button: PointerEventButton::Left });
         wait(200);
         write(window, &folder.join(format!("inside-{}-{letters}.png", if dark { "dark" } else { "light" })));
+        // The mouse goes into the inner menu: the entry that it belongs to stays chosen.
+        send(WindowEvent::PointerMoved { position: LogicalPosition::new(inside.x + 190.0, inside.y) });
+        wait(100);
+        write(window, &folder.join(format!("over-{}-{letters}.png", if dark { "dark" } else { "light" })));
         send(WindowEvent::PointerMoved { position });
         send(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         send(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
