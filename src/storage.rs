@@ -108,14 +108,14 @@ impl StoragePage {
             // (The folder in the same line, below the words: as a line of its own it looked like the beginning of the next one.)
             let below = if away.is_some() { contents.to_owned() } else { format!("{contents}\n{}", storage.folder(kind).display()) };
             let now = at(asked.unwrap_or(storage.choice(kind)));
-            page = page.list(&format!("{KEY}{word}"), name(kind, language), below, &names, now);
+            page = page.list(&format!("{KEY}{word}"), name(kind, language), below, &names, now).without_ok();
             if let Some(away) = away {
                 page = page.note(t(["This folder is not there now: {}", "Dieser Ordner ist gerade nicht da: {}", "Ez a mappa most nincs meg: {}"]).replace("{}", &away.display().to_string())).bad(true);
             }
             if choices[now] == "other" {
                 let there = asked.filter(|place| !place.is_empty() && !choices.contains(place)).map(str::to_owned);
                 let there = there.or_else(|| (asked.is_none()).then(|| away.unwrap_or(storage.folder(kind)).display().to_string())).unwrap_or_default();
-                page = page.folder(&format!("{FOLDER}{word}"), t(["Folder", "Ordner", "Mappa"]), "", "", &there);
+                page = page.folder(&format!("{FOLDER}{word}"), t(["Folder", "Ordner", "Mappa"]), "", "", &there).without_ok();
             }
             if kind == Kind::Settings && asked == Some("beside") && storage.has_secrets() {
                 page = page.note(t([
@@ -199,7 +199,7 @@ impl StoragePage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Settings;
+    use crate::{Event, Settings};
 
     static TRIAL: Program = Program { name: "trial", settings: &["settings.toml", "keys"], data: &["index"], secret: &["keys"], large: &[], models: &[], old: &[] };
 
@@ -207,6 +207,28 @@ mod tests {
         let mut all = Settings::new("hu");
         page.list(all.common("storage"), 2, storage, ["Kulcsok", "Index"]);
         all.lines().iter().map(|line| (line.key.clone(), line.what.clone())).collect()
+    }
+
+    #[test]
+    fn in_a_window_with_ok() {
+        let folder = std::env::temp_dir().join(format!("exo-storage-ok-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut storage = Storage::in_one(&TRIAL, &folder);
+        let (mut it, mut all) = (StoragePage::default(), Settings::with_ok("en"));
+        it.list(all.common("storage"), 0, &storage, ["", ""]);
+        let line = all.line("storage:data").unwrap();
+        let (id, now) = (line.id, line.value.clone());
+        let events = all.changed(id, Value::At(0));
+        let [Event::Changed { key, value }] = &events[..] else { panic!("{events:?}") };
+        assert!(it.changed(key, value, &storage));
+        all.again(|all| { it.list(all.common("storage"), 0, &storage, ["", ""]); });
+        assert!(all.get("storage:data") == Some(&Value::At(0)) && all.line("storage-take:data").is_some(), "it is asked");
+        // "Cancel" in the question: the line shows what is, and the window has nothing to keep or to take back.
+        assert_eq!(it.pressed("storage-take:data", 2, &mut storage), Pressed::Done);
+        all.again(|all| { it.list(all.common("storage"), 0, &storage, ["", ""]); });
+        assert_eq!(all.get("storage:data"), Some(&now));
+        assert_eq!(all.cancel(), [Event::Dropped, Event::Close]);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

@@ -25,7 +25,7 @@ const FAMILY: &str = "exo";
 pub const BESIDE: &str = "exo-data";
 const FILE: &str = "places.toml";
 const PART: &str = ".exo-part";
-/// A program that starts itself again is still there for a moment: so long is waited for it, if there is something to be moved.
+/// So long [`Storage::open_again`] waits for the one before it, if there is something to be moved.
 const PATIENCE: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 5000 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,12 +191,18 @@ impl Storage {
 
     /// The same, for a program that shows how far it is. (Mostly nothing is to be done, and it is not called at all.)
     pub fn open_with(program: &'static Program, progress: Progress) -> Storage {
-        Storage::begin(program, Bases::of_system(), Some(progress))
+        Storage::begin(program, Bases::of_system(), Some(progress), Duration::ZERO)
     }
 
-    /// Without moving anything, and without waiting for that: for a call on the command line beside an open window. Everything is used where it is.
+    /// The same, for a program that was started again by itself and may come before the one that started it is gone: it waits a moment for that one. (All others look only
+    /// once: who opens one picture after the other beside an open window must not wait each time.)
+    pub fn open_again(program: &'static Program, progress: Progress) -> Storage {
+        Storage::begin(program, Bases::of_system(), Some(progress), PATIENCE)
+    }
+
+    /// Without moving anything: for a call on the command line beside an open window. Everything is used where it is.
     pub fn open_only(program: &'static Program) -> Storage {
-        Storage::begin(program, Bases::of_system(), None)
+        Storage::begin(program, Bases::of_system(), None, Duration::ZERO)
     }
 
     /// Both in one folder, and nothing is chosen or brought: for trials.
@@ -344,14 +350,14 @@ impl Storage {
         }
     }
 
-    fn begin(program: &'static Program, bases: Bases, progress: Option<Progress>) -> Storage {
+    fn begin(program: &'static Program, bases: Bases, progress: Option<Progress>, patience: Duration) -> Storage {
         // (Two of a program may start at the same time, and only one of them moves something.)
         // (To read, too: otherwise a shared lock is refused on Windows.)
         let lock = |what: &str| fs::File::options().read(true).write(true).create(true).truncate(false).open(bases.running.join(format!("exo-{what}-{}.lock", program.name))).ok();
         let door = lock("places").filter(|door| door.lock().is_ok());
         let open = lock("open");
         let mut this = Storage::look(program, bases);
-        this.bring(open.as_ref(), progress);
+        this.bring(open.as_ref(), progress, patience);
         // (As long as the door is closed, nobody else can want it for himself.)
         this._open = open.filter(|open| open.unlock().and_then(|()| open.lock_shared()).is_ok());
         drop(door);
@@ -461,7 +467,7 @@ impl Storage {
 
     /// What lay at an old place comes along, and a change that was noted down is done: but only if nobody else has the program open, because he would go on writing at the
     /// old place. Otherwise everything stays where it is until a start at which it is the only one.
-    fn bring(&mut self, open: Option<&fs::File>, progress: Option<Progress>) {
+    fn bring(&mut self, open: Option<&fs::File>, progress: Option<Progress>, patience: Duration) {
         let plans: Vec<(Kind, Plan)> = KINDS.into_iter().map(|kind| (kind, self.plan(kind))).collect();
         let mut files: Vec<PathBuf> = plans.iter().flat_map(|(_, plan)| &plan.steps).flat_map(|step| &step.pairs).map(|pair| pair.from.clone()).collect();
         for kind in KINDS {
@@ -474,7 +480,7 @@ impl Storage {
             Some(progress) => (true, progress),
             None => (false, &mut |_, _| ()),
         };
-        let alone = may && (!something || is_alone(open, &files));
+        let alone = may && (!something || is_alone(open, &files, patience));
         for (kind, plan) in plans {
             if let Some((folder, from)) = plan.stays {
                 self.stays.push((kind, folder, from));
@@ -699,9 +705,9 @@ struct Plan {
 }
 
 /// Whether nobody else has the program open: one of today has the lock, and one from before this existed has at least its data base open.
-fn is_alone(open: Option<&fs::File>, files: &[PathBuf]) -> bool {
+fn is_alone(open: Option<&fs::File>, files: &[PathBuf], patience: Duration) -> bool {
     let files: Vec<PathBuf> = files.iter().flat_map(|file| std::iter::once(file.clone()).chain(companions(file).map(|(_, one)| one))).map(|file| fs::canonicalize(&file).unwrap_or(file)).collect();
-    let until = Instant::now() + PATIENCE;
+    let until = Instant::now() + patience;
     let mut locked = false;
     loop {
         // (Where there are no locks, only the second question counts.)
@@ -988,7 +994,15 @@ mod tests {
         }
 
         fn open(&self, program: &'static Program) -> Storage {
-            Storage::begin(program, Bases { home: self.at("home"), config: self.at("config"), data: self.at("share"), program: Some(self.at("program")), running: self.0.clone(), ai: ai_folder(None, None, &self.at("home")) }, Some(&mut |_, _| ()))
+            Storage::begin(program, Bases { home: self.at("home"), config: self.at("config"), data: self.at("share"), program: Some(self.at("program")), running: self.0.clone(), ai: ai_folder(None, None, &self.at("home")) }, Some(&mut |_, _| ()), Duration::ZERO)
+        }
+
+        fn open_again(&self, program: &'static Program, before: Storage) -> Storage {
+            let bases = before.bases.clone();
+            let ends = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(100)); drop(before) });
+            let again = Storage::begin(program, bases, Some(&mut |_, _| ()), PATIENCE);
+            ends.join().unwrap();
+            again
         }
     }
 
@@ -1131,7 +1145,7 @@ mod tests {
         assert_eq!([all.file(Kind::Settings, "settings.toml"), all.file(Kind::Data, "memory.db"), all.file(Kind::Data, "tools")], [trial.at("program/exomotion-data/settings.toml"), trial.at("program/exomotion-data/memory.db"), trial.at("share/exomotion/tools")], "all of it is used where it is");
         drop(window);
         // A call on the command line never moves anything, and says nothing about it.
-        let call = Storage::begin(&MOTION, all.bases.clone(), None);
+        let call = Storage::begin(&MOTION, all.bases.clone(), None, Duration::ZERO);
         assert!(call.told.is_empty() && call.file(Kind::Data, "memory.db") == trial.at("program/exomotion-data/memory.db"));
         drop(call);
         // One of today, which has nothing open.
@@ -1144,17 +1158,15 @@ mod tests {
         all.later(Kind::Data, "user", true).unwrap();
         let second = trial.open(&MOTION);
         assert_eq!((second.data(), &second.told[..], second.waiting(Kind::Data)), (all.data(), &[Told::Busy(Kind::Data)][..], Some(("user", true))));
-        drop((all, second));
-        let all = trial.open(&MOTION);
+        drop(second);
+        // The program has started itself again, and is still there for a moment.
+        let all = trial.open_again(&MOTION, all);
         assert_eq!((all.choice(Kind::Data), trial.read("share/exo/motion/memory.db")), ("user", "one".to_owned()));
-        // Who only reads does not disturb, and a program that is just ending is waited for.
-        let trial = Trial::new("ending");
+        // Who only reads does not disturb.
+        let trial = Trial::new("reads");
         trial.write("program/exomotion-data/memory.db", "one");
         let reads = fs::File::open(trial.at("program/exomotion-data/memory.db")).unwrap();
-        let window = fs::File::options().append(true).open(trial.at("program/exomotion-data/memory.db")).unwrap();
-        let ends = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(100)); drop(window) });
         assert_eq!(trial.open(&MOTION).told, [Told::Brought(Kind::Data, trial.at("program/exomotion-data"))]);
-        ends.join().unwrap();
         drop(reads);
     }
 
@@ -1175,7 +1187,7 @@ mod tests {
         let mut seen = Vec::new();
         let bases = all.bases.clone();
         drop(all);
-        let mut all = Storage::begin(&BROWSER, bases, Some(&mut |done, all| seen.push((done, all))));
+        let mut all = Storage::begin(&BROWSER, bases, Some(&mut |done, all| seen.push((done, all))), Duration::ZERO);
         assert!(all.data() == disk && trial.read("disk/mine/index.db") == "two" && trial.read("share/exo/browser/index.db") == "two");
         assert_eq!(seen.last().map(|(done, all)| done == all), Some(true));
         assert!(all.waiting(Kind::Data).is_none() && all.told.len() == 2 && trial.read("disk/mine/index.db-wal") == "three");

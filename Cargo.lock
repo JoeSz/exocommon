@@ -1176,7 +1176,7 @@ dependencies = [
 
 [[package]]
 name = "exocommon"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "exocommon-own-menus",
  "exocommon-place",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "exocommon-build"
-version = "0.8.1"
+version = "0.8.2"
 
 [[package]]
 name = "exocommon-own-menus"
@@ -1196,14 +1196,14 @@ version = "0.7.2"
 
 [[package]]
 name = "exocommon-place"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "toml",
 ]
 
 [[package]]
 name = "exocommon-sample"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "exocommon",
  "exocommon-build",

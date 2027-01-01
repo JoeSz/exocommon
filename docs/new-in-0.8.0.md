@@ -53,11 +53,14 @@ data. ExoAgent 0.12.0 has it already; now it is here for all of them.
 
 2. At its start, before anything is opened: `let storage = Storage::open(&KEEPS);`, once, and kept. It can be the very first thing, also if a setting says whether the program may
    run several times: a second start moves nothing. It has to be kept until the end, because it holds the lock by which another start sees that this one is running.
-   `Storage::open_with(&KEEPS, &mut |done, all| …)` tells how far a copy is, for who wants to show it. `Storage::open_only(&KEEPS)` moves nothing: for a call on the command line.
+   `Storage::open_with(&KEEPS, &mut |done, all| …)` tells how far a copy is, for who wants to show it.
+   A start looks only once whether it is the only one. Who starts itself again before the old one is gone (and says so to the new one, for example with an argument) takes
+   `Storage::open_again(&KEEPS, …)`, which waits up to 5 seconds for that (0.8.2). `Storage::open_only(&KEEPS)` moves nothing: for a call on the command line.
 3. Every path comes from `storage.file(Kind::Data, "memory.db")`, never put together by hand.
 4. `storage.told` is what has happened at this start: each one as a short message, `exocommon::storage::told(&one, language)`. `Told::Away` (a chosen disk is not plugged in)
    has to be said before anything is begun in the usual place. `Told::Busy`: it is open another time, and nothing was moved.
 5. The page: `StoragePage::list` on `all.common("storage")`, and `changed`, `browses` / `named`, `pressed`, as at the top of `src/storage.rs`; `sample/` shows all of it.
+   It works in a window with "OK", too (0.8.2): its lines count at once, and are not kept or taken back with the others.
    `Pressed::Restart`: the program ends and starts itself again (`exocommon::place::program_file()`).
 6. For trials: a variable of its own as before, then `Storage::in_one(&KEEPS, &folder)`.
 

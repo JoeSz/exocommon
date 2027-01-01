@@ -206,6 +206,8 @@ pub struct Line {
     pub enabled: bool,
     /// Counts at once, also in a window with "OK": the looks.
     pub at_once: bool,
+    /// As in a window without "OK": it counts at once, "Cancel" does not bring it back, and what the program lists is right.
+    pub without_ok: bool,
     /// What it is if nobody has changed it: another value has an arrow that leads back.
     pub usual: Option<Value>,
     /// Why the value cannot be used; empty: it can.
@@ -669,6 +671,7 @@ impl Settings {
         if line.value == value {
             return vec![];
         }
+        let asks = asks && !line.without_ok;
         line.wrong.clear();
         let (key, at_once, checked) = (line.key.clone(), line.at_once || !asks, line.checked);
         let before = std::mem::replace(&mut line.value, value.clone());
@@ -1021,7 +1024,7 @@ impl<'a> Maker<'a> {
         *self.count += 1;
         let line = Line {
             key: key.to_owned(), kind, name: name.into(), what: what.into(), bad: false, value, names: vec![], icons: vec![], picture: 0, hint: String::new(), least: 0, most: 100, step: 1, unit: String::new(),
-            buttons: vec![], menu: vec![], icon: String::new(), badge: String::new(), tone: 0, wide: 230, full: false, read_only: false, percent: -1, run: Run::Goes, done_buttons: vec![], level: false, shown: true, enabled: true, at_once: false, part: self.part, inside: self.inside.clone(), usual: None, wrong: String::new(), secret: false, api_key: false, stored: None, checked: false, whats: vec![], entries: vec![], separators: false, turn: 0, id: *self.count,
+            buttons: vec![], menu: vec![], icon: String::new(), badge: String::new(), tone: 0, wide: 230, full: false, read_only: false, percent: -1, run: Run::Goes, done_buttons: vec![], level: false, shown: true, enabled: true, at_once: false, without_ok: false, part: self.part, inside: self.inside.clone(), usual: None, wrong: String::new(), secret: false, api_key: false, stored: None, checked: false, whats: vec![], entries: vec![], separators: false, turn: 0, id: *self.count,
         };
         let at = self.at.unwrap_or(self.page.lines.len());
         self.page.lines.insert(at, line);
@@ -1368,6 +1371,12 @@ impl<'a> Maker<'a> {
     /// Counts at once, also in a window with "OK"; "Cancel" brings it back.
     pub fn at_once(mut self) -> Self {
         self.last().at_once = true;
+        self
+    }
+
+    /// As in a window without "OK": for what is asked about and done on the page itself.
+    pub fn without_ok(mut self) -> Self {
+        self.last().without_ok = true;
         self
     }
 }
