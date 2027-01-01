@@ -329,6 +329,19 @@ fn apply_scale_factor_to_logical_sizes_in_attributes(
     fixup(&mut attributes.resize_increments);
 }
 
+/// Exo: see wayland_icon.rs.
+#[cfg(all(feature = "wayland", target_os = "linux"))]
+impl WinitWindowAdapter {
+    fn put_wayland_icon(&self, window: Option<&winit::window::Window>, icon: &Image) {
+        let Some(window) = window.filter(|_| self.shared_backend_data.is_wayland) else { return };
+        // (Large enough for a taskbar on a fine screen; the desktop makes it smaller.)
+        let size = euclid::Size2D::<u32, euclid::UnknownUnit>::new(128, 128);
+        if let Some(pixels) = corelib::graphics::image_to_rgba8_with_target_size(icon, size.cast()) {
+            crate::wayland_icon::put(window, pixels.as_bytes(), pixels.width(), pixels.height());
+        }
+    }
+}
+
 fn icon_to_winit(
     icon: corelib::graphics::Image,
     size: euclid::Size2D<Coord, PhysicalPx>,
@@ -875,6 +888,10 @@ impl WinitWindowAdapter {
             &winit_window,
             self.shared_backend_data.is_wayland,
         );
+
+        // Exo: it may be known already, or this is the same window once more after it was hidden.
+        #[cfg(all(feature = "wayland", target_os = "linux"))]
+        self.put_wayland_icon(Some(&winit_window), &self.window_icon.borrow());
 
         *self.winit_window_or_none.borrow_mut() = WinitWindowOrNone::HasWindow {
             window: winit_window.clone(),
@@ -2225,6 +2242,9 @@ impl WindowAdapter for WinitWindowAdapter {
         let icon_image = window_item.icon();
         if !is_same_icon(&self.window_icon.borrow(), &icon_image) {
             *self.window_icon.borrow_mut() = icon_image.clone();
+            // Exo: under Wayland winit has no icon.
+            #[cfg(all(feature = "wayland", target_os = "linux"))]
+            self.put_wayland_icon(winit_window_or_none.as_window().as_deref(), &icon_image);
             winit_window_or_none.set_window_icon(icon_to_winit(
                 icon_image,
                 i_slint_core::lengths::LogicalSize::new(64., 64.) * ScaleFactor::new(sf),

@@ -33,6 +33,9 @@ mod clipboard;
 mod drag_resize_window;
 mod winit_compat;
 mod winitwindowadapter;
+// Exo: the icon of a window under Wayland.
+#[cfg(all(feature = "wayland", target_os = "linux"))]
+mod wayland_icon;
 use winitwindowadapter::*;
 // Exo: README-exo.md
 #[cfg(any(target_os = "windows", test))]

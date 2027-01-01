@@ -116,6 +116,9 @@ wayland = [
     "winit/wayland-csd-adwaita",
     "glutin?/wayland",
     "glutin-winit?/wayland",
+    "dep:wayland-client",
+    "dep:wayland-protocols",
+    "dep:libc",
     "dep:arboard",
     "dep:smithay-clipboard",
     "i-slint-renderer-skia?/wayland",
@@ -271,6 +274,21 @@ version = "0.3.31"
 
 [target.'cfg(not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32", target_os = "android")))'.dependencies.smithay-clipboard]
 version = "0.7"
+optional = true
+
+# Exo: wayland_icon.rs. (winit brings all three along.)
+[target.'cfg(target_os = "linux")'.dependencies.wayland-client]
+version = "0.31.10"
+features = ["system"]
+optional = true
+
+[target.'cfg(target_os = "linux")'.dependencies.wayland-protocols]
+version = "0.32.8"
+features = ["client", "staging"]
+optional = true
+
+[target.'cfg(target_os = "linux")'.dependencies.libc]
+version = "0.2"
 optional = true
 
 [target.'cfg(not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32", target_os = "android")))'.dependencies.zbus]
