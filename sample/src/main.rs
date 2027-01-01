@@ -83,7 +83,7 @@ fn main() {
         exocommon::menus::inside();
     }
     let language = value("--lang").unwrap_or_default();
-    let window = value("--look").is_none().then(|| SettingsWindow::new().expect("no window possible"));
+    let window = (value("--look").is_none() && !has("--menus")).then(|| SettingsWindow::new().expect("no window possible"));
     // (Not before the first window: Slint does not know the translations then.)
     if language == "hu" && window.is_some() {
         slint::select_bundled_translation("hu").expect("it is in the program");
@@ -100,6 +100,16 @@ fn main() {
     looks.canvas = Some(["Around the picture", "Rund um das Bild", "A kép körül"][exocommon::words::language(&language)].to_owned());
     if has("--cards") {
         looks.picture = Some((CardSize { width: 120, height: 72, around: true }, card));
+    }
+    // A real window with menus, for trying them with the mouse: a menu bar, and the menu of the right mouse button. Says what was chosen.
+    if has("--menus") {
+        let window = LookWindow::new().expect("no window possible");
+        looks.chosen();
+        window.exo_dress(&looks.colors(!has("--light")), 14);
+        window.set_right_button(true);
+        window.on_pressed(|what| println!("chosen: {what}"));
+        window.run().expect("no window possible");
+        return;
     }
     if let Some(folder) = value("--look") {
         let window = LookWindow::new().expect("no window possible");

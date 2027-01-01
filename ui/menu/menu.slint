@@ -99,14 +99,14 @@ export component MenuFrame inherits Rectangle {
         ExoMenu.under-bar = 0px;
     }
     function move-by(way: length) {
-        view.viewport-y = clamp(view.viewport-y + way, -root.rest, 0px);
+        view.content-y = clamp(view.content-y + way, -root.rest, 0px);
     }
     // For Slint's part: the entry that was chosen with the keys comes into sight, also beside the arrows at the edges.
     public function show-entry(top: length, high: length) {
-        if (top + view.viewport-y < 16px) {
-            root.move-by(16px - top - view.viewport-y);
-        } else if (top + high + view.viewport-y > view.height - 16px) {
-            root.move-by(view.height - 16px - top - high - view.viewport-y);
+        if (top + view.content-y < 16px) {
+            root.move-by(16px - top - view.content-y);
+        } else if (top + high + view.content-y > view.height - 16px) {
+            root.move-by(view.height - 16px - top - high - view.content-y);
         }
     }
     // It begins further in than the menu: so nothing of it is cut off at the left and above.
@@ -138,15 +138,15 @@ export component MenuFrame inherits Rectangle {
             interactive: false;
             width: 100%;
             height: 100%;
-            viewport-width: self.width;
-            viewport-height: max(rows.min-height, self.height);
+            content-width: self.width;
+            content-height: max(rows.min-height, self.height);
             rows := VerticalLayout {
                 width: view.width;
                 padding: ExoMenu.measures.menu-padding;
                 @children
             }
         }
-        if view.viewport-y < -0.5px: MoreEntries {
+        if view.content-y < -0.5px: MoreEntries {
             x: 1px;
             y: 1px;
             width: parent.width - 2px;
@@ -154,7 +154,7 @@ export component MenuFrame inherits Rectangle {
                 root.move-by(7px);
             }
         }
-        if view.viewport-y > 0.5px - root.rest: MoreEntries {
+        if view.content-y > 0.5px - root.rest: MoreEntries {
             x: 1px;
             y: parent.height - self.height - 1px;
             width: parent.width - 2px;

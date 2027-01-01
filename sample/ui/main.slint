@@ -119,8 +119,10 @@ export component LookWindow inherits Window {
             }
         }
     }
+    // The menu of the right mouse button opens by itself, too (--menus).
+    in property <bool> right-button;
     menu := ContextMenuArea {
-        enabled: false;
+        enabled: root.right-button;
         Menu {
             MenuItem {
                 title: @tr("Open") + "\u{9}Enter";

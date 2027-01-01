@@ -1,12 +1,12 @@
 # What the Exo programs (ExoAgent, ExoImageViewer, ExoImageBrowser, ExoMotion) have in common: the settings window and the skins.
 [workspace]
-members = [".", "place", "build-help", "sample"]
+members = [".", "place", "own-menus", "build-help", "sample"]
 default-members = [".", "place", "build-help"]
-exclude = ["slint-compiler"]
+exclude = ["slint-compiler", "slint-winit"]
 resolver = "2"
 
 [workspace.package]
-version = "0.6.3"
+version = "0.7.0"
 edition = "2021"
 publish = false
 license = "GPL-3.0-or-later"
@@ -25,6 +25,7 @@ doctest = false
 # (No Slint here: the window is compiled by each program with its own features, see src/window.rs.)
 [dependencies]
 exocommon-place = { path = "place" }
+exocommon-own-menus = { path = "own-menus" }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 flate2 = "1"
@@ -36,6 +37,8 @@ zbus = "5"
 # (A menu inside a menu lies a little over the other one: slint-compiler/README-exo.md. The programs have the same lines, with the path from there.)
 [patch.crates-io]
 i-slint-compiler = { path = "slint-compiler" }
+# (On Windows a menu is a window of its own: slint-winit/README-exo.md.)
+i-slint-backend-winit = { path = "slint-winit" }
 
 [profile.release]
 strip = true

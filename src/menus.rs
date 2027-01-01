@@ -13,7 +13,8 @@ pub fn inside() {
 
 #[doc(hidden)]
 pub fn are_inside() -> bool {
-    INSIDE.load(Ordering::Relaxed) || std::env::var("SLINT_BACKEND").is_ok_and(|name| name.starts_with("winit"))
+    // (With slint-winit/ they have windows of their own on Windows; asked while such a menu opens, so it is known by then.)
+    !exocommon_own_menus::are_windows() && (INSIDE.load(Ordering::Relaxed) || std::env::var("SLINT_BACKEND").is_ok_and(|name| name.starts_with("winit")))
 }
 
 const KEYS: [&str; 40] = [
