@@ -16,6 +16,7 @@ pub mod near;
 mod panel;
 pub mod settings;
 pub mod skin;
+pub mod storage;
 pub mod tray;
 mod window;
 pub mod words;

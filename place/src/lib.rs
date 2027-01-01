@@ -9,6 +9,8 @@
 //! let folder = exocommon::place::choose("exoimagebrowser-data", &user_folder("exoimagebrowser"), "settings.json");
 //! ```
 
+pub mod storage;
+
 use std::path::{Path, PathBuf};
 
 /// The file that starts this program: normally itself. An AppImage unpacks the program into a folder that is gone when it ends: there it is the file of the AppImage.

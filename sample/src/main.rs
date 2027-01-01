@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use exocommon::looks::{Heard, Plain};
 use exocommon::skin::{Colors, Rgb};
+use exocommon::storage::{Pressed, Program, Storage, StoragePage};
 use exocommon::{CardSize, Event, Looks, Run, Sample, Settings, Value};
 use slint::ComponentHandle;
 
@@ -33,8 +34,23 @@ fn card(sample: &Sample) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 72"><rect width="120" height="72" fill="{window}"/><rect x="5" y="5" width="32" height="62" rx="3" fill="{field}"/>{icons}{pictures}</svg>"#)
 }
 
+/// What this program keeps, and where it was before. (`Storage::in_one` is for trials: nothing of a user is touched here.)
+static KEEPS: Program = Program { name: "sample", settings: &["settings.toml", "keys.json"], data: &["index.db", "cache"], secret: &["keys.json"], large: &["index.db"], old: &[] };
+
+fn trial() -> Storage {
+    let folder = std::env::temp_dir().join("exocommon-sample");
+    let _ = std::fs::create_dir_all(&folder);
+    Storage::in_one(&KEEPS, &folder)
+}
+
+fn stored(page: &StoragePage, all: &mut Settings, storage: &Storage) {
+    let l = all.language;
+    let contents = [["How the window looks, keys. Small: worth a backup.", "Aussehen des Fensters, Schlüssel. Klein: eine Sicherung wert.", "Az ablak kinézete, kulcsok. Kicsi: érdemes menteni."][l], ["The index and the small pictures.", "Der Index und die kleinen Bilder.", "Az index és a kis képek."][l]];
+    page.list(all.common("storage").group(), l, storage, contents);
+}
+
 /// What can be set. The texts come out of the program's own translations; here they simply stand beside each other.
-fn list(all: &mut Settings, looks: &Looks) {
+fn list(all: &mut Settings, looks: &Looks, page: &StoragePage, storage: &Storage) {
     let l = all.language;
     let t = |texts: [&'static str; 3]| texts[l];
     all.common("general")
@@ -70,7 +86,8 @@ fn list(all: &mut Settings, looks: &Looks) {
         .list("words", t(["Language of the texts", "Sprache der Texte", "A szövegek nyelve"]), "", &["Magyar", "Deutsch", "English", "Français", "Español", "Italiano", "Polski", "Čeština", "Slovenčina", "Română", "Hrvatski", "Svenska"], 0);
     all.page("cloud", "Cloud", "cloud").below().text("server", "Server", "", "https://", "").enabled(false).note(t(["Switch the plugin on first.", "Schalten Sie zuerst das Plugin ein.", "Előbb kapcsold be a plugint."]));
     everything::list(all, l);
-    all.common("status").group().item("mpv", "video", "mpv", "0.41", None).badge(t(["there", "vorhanden", "megvan"]), 1).item("ffmpeg", "video", "ffmpeg", "", None).badge(t(["missing", "fehlt", "hiányzik"]), 2);
+    stored(page, all, storage);
+    all.common("status").item("mpv", "video", "mpv", "0.41", None).badge(t(["there", "vorhanden", "megvan"]), 1).item("ffmpeg", "video", "ffmpeg", "", None).badge(t(["missing", "fehlt", "hiányzik"]), 2);
 }
 
 fn main() {
@@ -122,7 +139,11 @@ fn main() {
     }
     let looks = Rc::new(RefCell::new(looks));
     let mut all = if has("--ok") { Settings::with_ok(&language) } else { Settings::new(&language) };
-    list(&mut all, &looks.borrow());
+    // (The folder is asked for first: so the picture shows what the page looks like then.)
+    let (mut page, storage) = (StoragePage::default(), trial());
+    page.changed("storage:data", &Value::At(0), &storage);
+    list(&mut all, &looks.borrow(), &page, &storage);
+    let kept = Rc::new(RefCell::new((page, storage)));
     let window = window.expect("only --look goes without it");
     // (A real program would ask the system.)
     let system_dark = true;
@@ -142,6 +163,20 @@ fn main() {
             }
             match event {
                 Event::Pressed { key, .. } if key == "ocr" => drop(settings.open("ocr")),
+                Event::Changed { ref key, ref value } if key.starts_with("storage") => {
+                    let (page, storage) = &mut *kept.borrow_mut();
+                    page.changed(key, value, storage);
+                    settings.edit(|all| all.again(|all| list(all, &looks.borrow(), page, storage)));
+                    paint(settings);
+                }
+                Event::Pressed { ref key, button } if key.starts_with("storage") => {
+                    let (page, storage) = &mut *kept.borrow_mut();
+                    if page.pressed(key, button, storage) == Pressed::Restart {
+                        println!("(a real program would start again now)");
+                    }
+                    settings.edit(|all| all.again(|all| list(all, &looks.borrow(), page, storage)));
+                    paint(settings);
+                }
                 Event::Changed { key, value } if key == "address" => settings.edit(|all| all.wrong(&key, if value.text().starts_with("http") { "" } else { "http://…" })),
                 Event::Changed { key, value } if key == "cloud" => settings.edit(|all| all.enable("server", value.is_on())),
                 Event::Browse { key } if key == "watched" => settings.add(&key, "/home/anna/Music"),

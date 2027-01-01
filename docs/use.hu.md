@@ -242,9 +242,11 @@ Card { name: "…"; presses: true; chosen: …; clicked => { … } /* amit a pro
 
 A panel és a kártya tartalma a program dolga. `coloured`: egy skin ikonja, a saját színeiben. `opened`: dupla kattintás. A jobb gomb menüjéhez egy `ContextMenuArea` kerül köré.
 
-## Hol vannak a beállítások
+## Hol tartja a program a sajátjait
 
-A program mellett, mindegyiknél egyformán: `exocommon::place::choose`, lásd [new-in-0.6.2.md](new-in-0.6.2.md).
+Két hely van, a beállításoké és az adatoké, mindkettőt a felhasználó választja a „Tárolás” lapon: `exocommon::storage`, leírás: [new-in-0.8.0.md](new-in-0.8.0.md). A program egyszer
+felsorolja, mije van, minden útvonalat a `storage.file(...)` hívással kér el, és felveszi a lapot a beállításai közé. (Ablak nélküli résznek elég az `exocommon-place` csomag. Aki még nem állt át,
+annak marad az `exocommon::place::choose`: [new-in-0.6.2.md](new-in-0.6.2.md).)
 
 ## Kinézet próbája fordítás nélkül
 

@@ -242,9 +242,11 @@ Card { name: "…"; presses: true; chosen: …; clicked => { … } /* what the p
 
 What is in a panel or a card stays with the program. `coloured`: an icon of a skin, in its own colours. `opened`: a double click. For a menu of the right mouse button a `ContextMenuArea` is put around it.
 
-## Where the settings are
+## Where a program keeps what is its own
 
-Beside the program, in all of them alike: `exocommon::place::choose`, see [new-in-0.6.2.md](new-in-0.6.2.md). (A part without a window takes the package `exocommon-place` alone.)
+Two places, settings and data, that the user can choose on the page "Storage": `exocommon::storage`, see [new-in-0.8.0.md](new-in-0.8.0.md). A program says once what it has, asks for every
+path with `storage.file(...)`, and puts the page into its settings. (A part without a window takes the package `exocommon-place` alone. Who has not taken it over yet goes on with
+`exocommon::place::choose`, see [new-in-0.6.2.md](new-in-0.6.2.md).)
 
 ## Trying a look without compiling
 

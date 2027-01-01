@@ -59,10 +59,10 @@ pub const WORDS: Words = Words {
 
 /// The pages that several programs have: they are called the same everywhere, and have the same icon. In the order in which they should stand; the program's own
 /// pages come between "view" and "plugins".
-const PAGES: [(&str, [&str; 3], &str); 8] = [
+const PAGES: [(&str, [&str; 3], &str); 9] = [
     ("general", ["General", "Allgemein", "Általános"], "general"), ("appearance", ["Appearance", "Darstellung", "Megjelenés"], "look"), ("view", ["View", "Ansicht", "Nézet"], "view"),
     ("favourites", ["Favourite folders", "Lieblingsordner", "Kedvenc mappák"], "favourites"), ("programs", ["Programs", "Programme", "Programok"], "programs"), ("system", ["System", "System", "Rendszer"], "system"),
-    ("plugins", ["Plugins", "Erweiterungen", "Bővítmények"], "plugins"), ("status", ["Status", "Status", "Állapot"], "status"),
+    ("plugins", ["Plugins", "Erweiterungen", "Bővítmények"], "plugins"), ("storage", ["Storage", "Speicherorte", "Tárolás"], "folder"), ("status", ["Status", "Status", "Állapot"], "status"),
 ];
 
 /// The name of a page that several programs have, and its icon.
