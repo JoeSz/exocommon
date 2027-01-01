@@ -1,7 +1,7 @@
 # One word between Slint's part for the windows (slint-winit/) and exocommon: whether the menus of this program have windows of their own. Nothing else.
 [package]
 name = "exocommon-own-menus"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 publish = false
 license = "GPL-3.0-or-later"

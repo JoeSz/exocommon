@@ -47,6 +47,9 @@ pub(crate) fn create(parent: &WinitWindowAdapter, kind: WindowKind) -> Option<Rc
     if !matches!(kind, WindowKind::Menu) || parent.shown.get() == WindowVisibility::Hidden {
         return None;
     }
+    // Its renderer ends the whole program if the system has no usual font at all (a bare Wine, for example): then better a menu inside the window.
+    let fonts = WindowInner::from_pub(parent.window()).try_context()?.font_context();
+    fonts.borrow_mut().query_font(&FontRequest::default())?;
     let owner = parent.winit_window()?;
     // (Already near its place, so that it gets the scale of the right screen.)
     let attributes = WindowAttributes::default()
@@ -70,6 +73,9 @@ pub(crate) fn create(parent: &WinitWindowAdapter, kind: WindowKind) -> Option<Rc
     menu.menu_of.set(of).ok()?;
     // Its texts are measured before there is a window.
     let _ = menu.window().dispatch_event_with_result(WindowEvent::ScaleFactorChanged { scale_factor: parent.window().scale_factor() });
+    // (And the renderer has to know for whom it measures, or every text is 0 wide. Slint tells it only after the menu has got its size.)
+    let whole: Rc<dyn WindowAdapter> = menu.clone();
+    whole.renderer().set_window_adapter(&whole);
     exocommon_own_menus::have_windows();
     Some(menu)
 }

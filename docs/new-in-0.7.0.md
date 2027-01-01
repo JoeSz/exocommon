@@ -16,3 +16,8 @@
    ```
 
 2. Nothing in the program itself. Without the line everything works as in 0.6.3.
+
+## 0.7.1
+
+Two faults of 0.7.0, found by ExoMotion: the menus were too narrow (long names and the keys were cut off), and without any usual font in the system the program ended when a menu was opened. Now they are as wide
+as their longest entry again, and without a font the menu lies inside the window as in 0.6.3.
