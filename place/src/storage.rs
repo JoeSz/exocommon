@@ -8,6 +8,9 @@
 //!   only when all of it is right it gets its name there.
 //! - A change is only noted down ([`Storage::later`]), and done when the program starts the next time ([`Storage::open`]), before it has opened anything: a data base
 //!   that is being used cannot be copied. A program that knows that nothing of it is open can also do it at once ([`Storage::change`]).
+//! - Models do not belong to it where the computer has the common folder of all AI programs (~/.ai): then those of the program are left alone, too, wherever they
+//!   are ([`Program::models`]), and nothing in ~/.ai is ever touched.
+//! - If the program is open another time, also in an older version that knows nothing of this, nothing is moved at that start ([`Told::Busy`]).
 //! - What lay somewhere else up to now ([`Program::old`]) comes along at the first start.
 
 use std::collections::BTreeMap;
@@ -15,12 +18,15 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 const FAMILY: &str = "exo";
 /// The one folder beside a program, for all Exo programs in it.
 pub const BESIDE: &str = "exo-data";
 const FILE: &str = "places.toml";
 const PART: &str = ".exo-part";
+/// A program that starts itself again is still there for a moment: so long is waited for it, if there is something to be moved.
+const PATIENCE: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 5000 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -44,13 +50,15 @@ impl Kind {
 pub struct Program {
     /// Its folder inside "exo": "motion".
     pub name: &'static str,
-    /// The files and folders that belong to each of the two. By name, because the user may choose a folder in which something else lies, too: that is never touched.
+    /// The files and folders that belong to each of the two. By name ("models/one" is allowed, and only that one of them is meant), because the user may choose a folder in which something else lies, too: that is never touched.
     pub settings: &'static [&'static str],
     pub data: &'static [&'static str],
     /// Of the settings: what must not lie beside the program unless the user wants it himself (keys, passwords). Who copies the folder of a program would copy it, too.
     pub secret: &'static [&'static str],
     /// What is large, and can be made or fetched again: when it comes from its old place it is moved, and not copied.
     pub large: &'static [&'static str],
+    /// Of the data: the models, and the programs that run them. With the common folder of all AI programs they are neither brought nor moved nor deleted.
+    pub models: &'static [&'static str],
     /// Where things lay up to now. For each kind the first one that is there counts; from the others only what is large comes along.
     pub old: &'static [Old],
 }
@@ -110,6 +118,8 @@ pub enum Told {
     Brought(Kind, PathBuf),
     /// It did not work, and everything is as it was.
     Failed(Kind, Trouble),
+    /// The program is open another time: everything is used where it is, and it is done at the next start at which it is the only one.
+    Busy(Kind),
     /// A folder that the user has chosen is not there (a disk that is not plugged in). The usual place is used as long as that is so: the program should say it
     /// before it begins anything there.
     Away(Kind, PathBuf),
@@ -129,6 +139,8 @@ pub struct Storage {
     secret: PathBuf,
     /// What could not be brought: it is used where it is, by its old names.
     stays: Vec<(Kind, PathBuf, &'static Old)>,
+    /// Locked as long as the program runs, so that another one sees it. (So a `Storage` has to be kept.)
+    _open: Option<fs::File>,
     /// What has happened at this start.
     pub told: Vec<Told>,
 }
@@ -140,6 +152,15 @@ struct Bases {
     data: PathBuf,
     /// The folder in which the program is.
     program: Option<PathBuf>,
+    /// For what is there only while a program runs.
+    running: PathBuf,
+    /// The common folder of all AI programs, if the computer has one.
+    ai: Option<PathBuf>,
+}
+
+/// What scripts have set (AI_ROOT, AI_MODELS), or the usual place, in which the models, Ollama, LM Studio and others have a folder each. Only if it is there.
+fn ai_folder(root: Option<PathBuf>, models: Option<PathBuf>, home: &Path) -> Option<PathBuf> {
+    [root, Some(home.join(".ai")), models].into_iter().flatten().find(|folder| folder.is_absolute() && folder.is_dir())
 }
 
 impl Bases {
@@ -155,7 +176,10 @@ impl Bases {
             set("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"))
         };
         let program = crate::program_file().parent().map(Path::to_owned).filter(|folder| folder.is_absolute());
-        Bases { home, config, data, program }
+        // (/tmp belongs to all users of a computer.)
+        let running = set("XDG_RUNTIME_DIR").filter(|folder| cfg!(unix) && folder.is_dir()).unwrap_or_else(std::env::temp_dir);
+        let ai = ai_folder(set("AI_ROOT"), set("AI_MODELS"), &home);
+        Bases { home, config, data, program, running, ai }
     }
 }
 
@@ -167,14 +191,19 @@ impl Storage {
 
     /// The same, for a program that shows how far it is. (Mostly nothing is to be done, and it is not called at all.)
     pub fn open_with(program: &'static Program, progress: Progress) -> Storage {
-        Storage::begin(program, Bases::of_system(), progress)
+        Storage::begin(program, Bases::of_system(), Some(progress))
+    }
+
+    /// Without moving anything, and without waiting for that: for a call on the command line beside an open window. Everything is used where it is.
+    pub fn open_only(program: &'static Program) -> Storage {
+        Storage::begin(program, Bases::of_system(), None)
     }
 
     /// Both in one folder, and nothing is chosen or brought: for trials.
     pub fn in_one(program: &'static Program, folder: &Path) -> Storage {
         let folder = folder.to_owned();
-        let bases = Bases { home: folder.clone(), config: folder.clone(), data: folder.clone(), program: None };
-        Storage { program, bases, beside: None, file: folder.join(FILE), chosen: BTreeMap::new(), settings: folder.clone(), secret: folder.clone(), data: folder, stays: vec![], told: vec![] }
+        let bases = Bases { home: folder.clone(), config: folder.clone(), data: folder.clone(), program: None, running: folder.clone(), ai: None };
+        Storage { program, bases, beside: None, file: folder.join(FILE), chosen: BTreeMap::new(), settings: folder.clone(), secret: folder.clone(), data: folder, stays: vec![], _open: None, told: vec![] }
     }
 
     pub fn settings(&self) -> &Path {
@@ -195,9 +224,43 @@ impl Storage {
     pub fn file(&self, kind: Kind, name: &str) -> PathBuf {
         if let Some((_, folder, old)) = self.stays.iter().find(|(of, ..)| *of == kind) {
             let was = old.what.iter().find(|(of, _, now)| *of == kind && *now == name).map_or(name, |(_, was, _)| was);
-            return beside(folder, was);
+            let here = beside(folder, was);
+            // (What is large may lie in a place of its own.)
+            let apart = self.program.old.iter().filter(|_| self.program.large.contains(&name) && !here.exists()).find_map(|old| {
+                let (_, was, _) = old.what.iter().find(|(of, _, now)| *of == kind && *now == name)?;
+                Some(beside(&self.base(old)?, was)).filter(|path| path.exists())
+            });
+            return apart.unwrap_or(here);
+        }
+        if kind == Kind::Data && self.program.models.contains(&name) {
+            return self.model(name);
         }
         if self.is_secret(kind, name) { self.secret.join(name) } else { self.folder(kind).join(name) }
+    }
+
+    /// A model may have been left where it was: it is found there, and never has to be fetched a second time because of this.
+    fn model(&self, name: &str) -> PathBuf {
+        let here = self.data.join(name);
+        let left = self.chosen.get(&left(name)).map(PathBuf::from);
+        let old = self.program.old.iter().filter_map(|old| {
+            let (_, was, _) = old.what.iter().find(|(of, _, now)| *of == Kind::Data && *now == name)?;
+            Some(beside(&self.base(old)?, was))
+        });
+        if here.exists() { here } else { left.into_iter().chain(old).find(|path| path.exists()).unwrap_or(here) }
+    }
+
+    /// The common folder of all AI programs (~/.ai, or what AI_ROOT or AI_MODELS says), if the computer has one: then no model belongs to the two places.
+    pub fn ai_folder(&self) -> Option<&Path> {
+        self.bases.ai.as_deref()
+    }
+
+    /// Whether this has models that are left alone.
+    pub fn leaves_models(&self) -> bool {
+        self.bases.ai.is_some() && !self.program.models.is_empty()
+    }
+
+    fn is_left(&self, kind: Kind, name: &str) -> bool {
+        kind == Kind::Data && self.bases.ai.is_some() && self.program.models.contains(&name)
     }
 
     pub fn folder(&self, kind: Kind) -> &Path {
@@ -246,8 +309,9 @@ impl Storage {
         self.names(kind).iter().map(|name| self.file(kind, name)).map(|file| bytes(&file) + companions(&file).map(|(_, one)| bytes(&one)).sum::<u64>()).sum()
     }
 
-    fn names(&self, kind: Kind) -> &'static [&'static str] {
-        if kind == Kind::Settings { self.program.settings } else { self.program.data }
+    fn names(&self, kind: Kind) -> Vec<&'static str> {
+        let all = if kind == Kind::Settings { self.program.settings } else { self.program.data };
+        all.iter().copied().filter(|name| !self.is_left(kind, name)).collect()
     }
 
     fn is_secret(&self, kind: Kind, name: &str) -> bool {
@@ -280,12 +344,16 @@ impl Storage {
         }
     }
 
-    fn begin(program: &'static Program, bases: Bases, progress: Progress) -> Storage {
+    fn begin(program: &'static Program, bases: Bases, progress: Option<Progress>) -> Storage {
         // (Two of a program may start at the same time, and only one of them moves something.)
-        let door = fs::File::create(std::env::temp_dir().join(format!("exo-places-{}.lock", program.name))).ok().filter(|door| door.lock().is_ok());
+        // (To read, too: otherwise a shared lock is refused on Windows.)
+        let lock = |what: &str| fs::File::options().read(true).write(true).create(true).truncate(false).open(bases.running.join(format!("exo-{what}-{}.lock", program.name))).ok();
+        let door = lock("places").filter(|door| door.lock().is_ok());
+        let open = lock("open");
         let mut this = Storage::look(program, bases);
-        this.bring_old(progress);
-        this.do_waiting(progress);
+        this.bring(open.as_ref(), progress);
+        // (As long as the door is closed, nobody else can want it for himself.)
+        this._open = open.filter(|open| open.unlock().and_then(|()| open.lock_shared()).is_ok());
         drop(door);
         this
     }
@@ -293,7 +361,7 @@ impl Storage {
     fn look(program: &'static Program, bases: Bases) -> Storage {
         let own = bases.program.as_ref().map(|folder| folder.join(BESIDE).join(program.name));
         let writable = bases.program.as_deref().is_some_and(crate::can_write);
-        let mut this = Storage { program, bases, beside: None, file: PathBuf::new(), chosen: BTreeMap::new(), settings: PathBuf::new(), data: PathBuf::new(), secret: PathBuf::new(), stays: vec![], told: vec![] };
+        let mut this = Storage { program, bases, beside: None, file: PathBuf::new(), chosen: BTreeMap::new(), settings: PathBuf::new(), data: PathBuf::new(), secret: PathBuf::new(), stays: vec![], _open: None, told: vec![] };
         let has_own = own.as_ref().is_some_and(|own| this.has(Kind::Settings, &own.join("settings")) || this.has(Kind::Data, &own.join("data")) || own.join(FILE).is_file());
         // (Beside a program that can only be read, what is there counts, but nothing else can be put there.)
         this.beside = own.filter(|_| writable || has_own);
@@ -352,60 +420,114 @@ impl Storage {
         Some(if old.folder.is_empty() { base } else { base.join(old.folder) })
     }
 
-    /// What lay somewhere else up to now. Only where there is nothing of this kind yet: so it happens once.
-    fn bring_old(&mut self, progress: Progress) {
-        for kind in KINDS {
-            if self.chosen.contains_key(kind.word()) || self.chosen.contains_key(&old(kind)) {
+    /// What lay somewhere else up to now, and where it goes. Only where there is nothing of this kind yet: so it happens once.
+    fn plan(&self, kind: Kind) -> Plan {
+        let mut plan = Plan::default();
+        if self.chosen.contains_key(kind.word()) || self.chosen.contains_key(&old(kind)) {
+            return plan;
+        }
+        let secret = self.usual(Kind::Settings);
+        for from in self.program.old {
+            let Some(folder) = self.base(from) else { continue };
+            let mut what: Vec<(PathBuf, &str)> = from.what.iter().filter(|(of, ..)| *of == kind).map(|(_, was, now)| (beside(&folder, was), *now)).filter(|(was, now)| was.exists() && !self.is_left(kind, now)).collect();
+            // (Keys alone come along, too, but are no reason to do it again.)
+            if what.iter().all(|(_, now)| self.is_secret(kind, now) && secret.join(now).exists()) {
                 continue;
             }
-            let mut first: Option<PathBuf> = None;
-            for from in self.program.old {
-                let Some(folder) = self.base(from) else { continue };
-                let what: Vec<(PathBuf, &str)> = from.what.iter().filter(|(of, ..)| *of == kind).map(|(_, was, now)| (beside(&folder, was), *now)).filter(|(was, _)| was.exists()).collect();
-                let choice = if from.base == Base::Program { "beside" } else { "user" };
-                let secret = self.usual(Kind::Settings);
-                // (Keys alone come along, too, but are no reason to do it again.)
-                if what.iter().all(|(_, now)| self.is_secret(kind, now) && secret.join(now).exists()) {
-                    continue;
-                }
+            let choice = if from.base == Base::Program { "beside" } else { "user" };
+            let to = if let Some(first) = plan.steps.first() {
+                // (What is large may lie in a place of its own. It goes to where the rest goes: only there it is looked for.)
+                what.retain(|(_, now)| self.program.large.contains(now));
+                first.to.clone()
+            } else {
                 let Ok(to) = self.place_of(kind, choice) else {
                     // Beside a program that can only be read: it counts where it is.
-                    if first.is_none() {
-                        self.stays.push((kind, folder, from));
-                    }
-                    break;
+                    plan.stays = Some((folder, from));
+                    return plan;
                 };
-                // (What is large may lie in a third place. It is moved, so nothing is left there that would have to be remembered.)
-                let what: Vec<(PathBuf, &str)> = if first.is_some() { what.into_iter().filter(|(_, now)| self.program.large.contains(now)).collect() } else { what };
-                if first.as_ref().map_or_else(|| self.has(kind, &to), |first| *first != to || what.is_empty()) {
+                if self.has(kind, &to) {
                     continue;
                 }
-                let pairs = what.into_iter().map(|(was, now)| Pair { to: if self.is_secret(kind, now) { secret.join(now) } else { to.join(now) }, moves: self.program.large.contains(&now), from: was }).filter(|pair| !pair.to.exists()).collect::<Vec<_>>();
-                match carry(&pairs, &to, progress) {
-                    Ok(()) if first.is_some() => (),
-                    Ok(()) => {
-                        first = Some(to);
-                        // (The settings beside the program count by themselves; the data only if it is said.)
-                        if kind == Kind::Data && choice == "beside" {
-                            self.chosen.insert(kind.word().to_owned(), choice.to_owned());
-                        }
-                        self.chosen.insert(old(kind), folder.to_string_lossy().into_owned());
-                        self.told.push(Told::Brought(kind, folder));
-                        if let Err(error) = self.keep() {
-                            self.told.push(Told::Failed(kind, error));
-                        }
-                    }
-                    Err(error) if first.is_some() => self.told.push(Told::Failed(kind, error)),
-                    Err(error) => {
-                        // The old place is used as it is, and it is tried again at the next start.
-                        self.stays.push((kind, folder, from));
-                        self.told.push(Told::Failed(kind, error));
-                        break;
-                    }
+                to
+            };
+            let pairs = what.into_iter().map(|(was, now)| Pair { to: if self.is_secret(kind, now) { secret.join(now) } else { to.join(now) }, moves: self.program.large.contains(&now), from: was });
+            let pairs: Vec<Pair> = pairs.filter(|pair| !pair.to.exists() && !plan.steps.iter().flat_map(|step| &step.pairs).any(|one| one.to == pair.to)).collect();
+            if !pairs.is_empty() {
+                plan.steps.push(Step { folder, from, choice, to, pairs });
+            }
+        }
+        plan
+    }
+
+    /// What lay at an old place comes along, and a change that was noted down is done: but only if nobody else has the program open, because he would go on writing at the
+    /// old place. Otherwise everything stays where it is until a start at which it is the only one.
+    fn bring(&mut self, open: Option<&fs::File>, progress: Option<Progress>) {
+        let plans: Vec<(Kind, Plan)> = KINDS.into_iter().map(|kind| (kind, self.plan(kind))).collect();
+        let mut files: Vec<PathBuf> = plans.iter().flat_map(|(_, plan)| &plan.steps).flat_map(|step| &step.pairs).map(|pair| pair.from.clone()).collect();
+        for kind in KINDS {
+            if self.waiting(kind).is_some() {
+                files.extend(self.names(kind).iter().map(|name| self.file(kind, name)).filter(|file| file.exists()));
+            }
+        }
+        let something = plans.iter().any(|(_, plan)| !plan.steps.is_empty()) || KINDS.into_iter().any(|kind| self.waiting(kind).is_some());
+        let (may, progress): (bool, Progress) = match progress {
+            Some(progress) => (true, progress),
+            None => (false, &mut |_, _| ()),
+        };
+        let alone = may && (!something || is_alone(open, &files));
+        for (kind, plan) in plans {
+            if let Some((folder, from)) = plan.stays {
+                self.stays.push((kind, folder, from));
+            } else if alone {
+                self.bring_old(kind, plan.steps, progress);
+            } else if let Some(first) = plan.steps.into_iter().next() {
+                self.stays.push((kind, first.folder, first.from));
+                if may {
+                    self.told.push(Told::Busy(kind));
                 }
             }
         }
         self.settle();
+        if alone {
+            self.do_waiting(progress);
+        } else if may {
+            for kind in KINDS {
+                if self.waiting(kind).is_some() && !self.told.contains(&Told::Busy(kind)) {
+                    self.told.push(Told::Busy(kind));
+                }
+            }
+        }
+    }
+
+    fn bring_old(&mut self, kind: Kind, steps: Vec<Step>, progress: Progress) {
+        for (at, step) in steps.into_iter().enumerate() {
+            match carry(&step.pairs, &step.to, progress) {
+                // (What is large is moved, and nothing is left of it; but on another disk it was copied.)
+                Ok(()) if at > 0 => {
+                    if step.pairs.iter().any(|pair| pair.from.exists()) {
+                        self.told.push(Told::Brought(kind, step.folder));
+                    }
+                }
+                Ok(()) => {
+                    // (The settings beside the program count by themselves; the data only if it is said.)
+                    if kind == Kind::Data && step.choice == "beside" {
+                        self.chosen.insert(kind.word().to_owned(), step.choice.to_owned());
+                    }
+                    self.chosen.insert(old(kind), step.folder.to_string_lossy().into_owned());
+                    self.told.push(Told::Brought(kind, step.folder));
+                    if let Err(error) = self.keep() {
+                        self.told.push(Told::Failed(kind, error));
+                    }
+                }
+                Err(error) if at > 0 => self.told.push(Told::Failed(kind, error)),
+                Err(error) => {
+                    // The old place is used as it is, and it is tried again at the next start.
+                    self.stays.push((kind, step.folder, step.from));
+                    self.told.push(Told::Failed(kind, error));
+                    break;
+                }
+            }
+        }
     }
 
     fn do_waiting(&mut self, progress: Progress) {
@@ -464,6 +586,8 @@ impl Storage {
         let (to, pairs) = self.check(kind, choice, along)?;
         carry(&pairs, &to, progress)?;
         let (before, was) = (self.chosen.clone(), self.folder(kind).to_owned());
+        let stay: Vec<(String, PathBuf)> = self.program.models.iter().filter(|name| self.is_left(kind, name)).map(|name| (left(name), self.file(kind, name))).filter(|(_, path)| path.exists()).collect();
+        self.chosen.extend(stay.into_iter().map(|(key, path)| (key, path.to_string_lossy().into_owned())));
         self.chosen.insert(kind.word().to_owned(), choice.to_owned());
         if !pairs.is_empty() {
             self.chosen.insert(old(kind), was.to_string_lossy().into_owned());
@@ -485,7 +609,7 @@ impl Storage {
         // (As it was called there.)
         let known = self.program.old.iter().find(|old| self.base(old).as_ref() == Some(&folder));
         let pairs: Vec<(PathBuf, PathBuf)> = match known {
-            Some(old) => old.what.iter().filter(|(of, ..)| *of == kind).map(|(_, was, now)| (beside(&folder, was), self.file(kind, now))).collect(),
+            Some(old) => old.what.iter().filter(|(of, _, now)| *of == kind && !self.is_left(kind, now)).map(|(_, was, now)| (beside(&folder, was), self.file(kind, now))).collect(),
             None => self.names(kind).iter().map(|name| (folder.join(name), self.file(kind, name))).collect(),
         };
         let pairs: Vec<(PathBuf, PathBuf)> = pairs.into_iter().filter(|(was, now)| was.exists() && was != now).collect();
@@ -529,6 +653,10 @@ fn old(kind: Kind) -> String {
     format!("old-{}", kind.word())
 }
 
+fn left(name: &str) -> String {
+    format!("left-{name}")
+}
+
 /// Only what is a text in it: what somebody has written into it besides must not take the rest away.
 fn read(text: &str) -> BTreeMap<String, String> {
     let all: toml::Table = text.parse().unwrap_or_default();
@@ -551,6 +679,74 @@ fn companions(file: &Path) -> impl Iterator<Item = (&'static str, PathBuf)> + '_
         let path = PathBuf::from(name);
         path.is_file().then_some((end, path))
     })
+}
+
+/// What comes from one old place.
+struct Step {
+    folder: PathBuf,
+    from: &'static Old,
+    choice: &'static str,
+    to: PathBuf,
+    pairs: Vec<Pair>,
+}
+
+#[derive(Default)]
+struct Plan {
+    /// The first one says where all of it goes.
+    steps: Vec<Step>,
+    /// It cannot be moved at all, and is used where it is.
+    stays: Option<(PathBuf, &'static Old)>,
+}
+
+/// Whether nobody else has the program open: one of today has the lock, and one from before this existed has at least its data base open.
+fn is_alone(open: Option<&fs::File>, files: &[PathBuf]) -> bool {
+    let files: Vec<PathBuf> = files.iter().flat_map(|file| std::iter::once(file.clone()).chain(companions(file).map(|(_, one)| one))).map(|file| fs::canonicalize(&file).unwrap_or(file)).collect();
+    let until = Instant::now() + PATIENCE;
+    let mut locked = false;
+    loop {
+        // (Where there are no locks, only the second question counts.)
+        locked = locked || open.is_none_or(|open| !matches!(open.try_lock(), Err(fs::TryLockError::WouldBlock)));
+        if locked && !is_written(&files) {
+            return true;
+        }
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Whether some program has one of them open to write into it, or something in it. (Of programs of other users nothing is seen.)
+#[cfg(target_os = "linux")]
+fn is_written(files: &[PathBuf]) -> bool {
+    let inside = |folder: &Path| fs::read_dir(folder).into_iter().flatten().flatten();
+    inside(Path::new("/proc")).filter(|entry| entry.file_name().to_string_lossy().parse::<u32>().is_ok()).any(|process| {
+        inside(&process.path().join("fd")).any(|one| {
+            fs::read_link(one.path()).is_ok_and(|path| files.iter().any(|file| path.starts_with(file)))
+                && fs::read_to_string(process.path().join("fdinfo").join(one.file_name())).is_ok_and(|text| {
+                    let flags = text.lines().find_map(|line| line.strip_prefix("flags:")).and_then(|flags| u32::from_str_radix(flags.trim(), 8).ok());
+                    flags.is_some_and(|flags| flags & 3 != 0)
+                })
+        })
+    })
+}
+
+#[cfg(windows)]
+fn is_written(files: &[PathBuf]) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    // (Others may read it meanwhile, but not write: if somebody has it open for that, Windows says 32, ERROR_SHARING_VIOLATION.)
+    files.iter().any(|file| {
+        if file.is_dir() {
+            let inside: Vec<PathBuf> = fs::read_dir(file).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
+            return is_written(&inside);
+        }
+        fs::File::options().read(true).share_mode(1).open(file).is_err_and(|error| error.raw_os_error() == Some(32))
+    })
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn is_written(_files: &[PathBuf]) -> bool {
+    false
 }
 
 struct Pair {
@@ -729,6 +925,7 @@ mod tests {
         data: &["index.db", "undo.json", "map"],
         secret: &["keys.json"],
         large: &["index.db"],
+        models: &[],
         old: &[
             Old { base: Base::Program, folder: "exoimagebrowser-data", what: WHAT },
             Old { base: Base::Config, folder: "exoimagebrowser", what: WHAT },
@@ -745,10 +942,25 @@ mod tests {
         data: &["models", "marks.txt"],
         secret: &[],
         large: &["models"],
+        models: &["models"],
         old: &[
             Old { base: Base::Program, folder: "", what: &[(Kind::Settings, "exoimageviewer-settings.toml", "settings.toml")] },
             Old { base: Base::Config, folder: "exoimageviewer", what: &[(Kind::Settings, "settings.toml", "settings.toml"), (Kind::Settings, "../exoimageviewer-window", "window"), (Kind::Data, "marks.txt", "marks.txt")] },
             Old { base: Base::Data, folder: "exoimageviewer", what: &[(Kind::Data, "models", "models")] },
+        ],
+    };
+
+    /// As the player is: what is large lies in a third place, also if the rest is beside the program.
+    static MOTION: Program = Program {
+        name: "motion",
+        settings: &["settings.toml"],
+        data: &["memory.db", "tools", "models/one"],
+        secret: &[],
+        large: &["tools", "models/one"],
+        models: &[],
+        old: &[
+            Old { base: Base::Program, folder: "exomotion-data", what: &[(Kind::Settings, "settings.toml", "settings.toml"), (Kind::Data, "memory.db", "memory.db"), (Kind::Data, "tools", "tools")] },
+            Old { base: Base::Data, folder: "exomotion", what: &[(Kind::Data, "tools", "tools"), (Kind::Data, "models/one", "models/one")] },
         ],
     };
 
@@ -776,7 +988,7 @@ mod tests {
         }
 
         fn open(&self, program: &'static Program) -> Storage {
-            Storage::begin(program, Bases { home: self.at("home"), config: self.at("config"), data: self.at("share"), program: Some(self.at("program")) }, &mut |_, _| ())
+            Storage::begin(program, Bases { home: self.at("home"), config: self.at("config"), data: self.at("share"), program: Some(self.at("program")), running: self.0.clone(), ai: ai_folder(None, None, &self.at("home")) }, Some(&mut |_, _| ()))
         }
     }
 
@@ -858,6 +1070,95 @@ mod tests {
     }
 
     #[test]
+    fn what_is_large_goes_to_where_the_rest_goes() {
+        let trial = Trial::new("tools");
+        trial.write("program/exomotion-data/memory.db", "m");
+        trial.write("share/exomotion/tools/yt", "t");
+        trial.write("share/exomotion/models/one/x", "x");
+        trial.write("share/exomotion/models/not-ours/y", "y");
+        let all = trial.open(&MOTION);
+        assert_eq!((all.choice(Kind::Data), trial.read("program/exo-data/motion/data/memory.db"), trial.read("program/exo-data/motion/data/tools/yt")), ("beside", "m".to_owned(), "t".to_owned()));
+        assert!(all.told.len() == 1 && !trial.at("share/exomotion/tools").exists(), "moved, so there is nothing to be said about it");
+        assert!(trial.read("program/exo-data/motion/data/models/one/x") == "x" && !trial.at("share/exomotion/models/one").exists() && trial.read("share/exomotion/models/not-ours/y") == "y", "only what is named");
+    }
+
+    #[test]
+    fn models_are_left_alone_where_there_is_a_common_folder_for_them() {
+        let trial = Trial::new("ai");
+        trial.write("home/.ai/models/maker/common.gguf", "common");
+        trial.write("config/exoimageviewer/marks.txt", "m");
+        trial.write("share/exoimageviewer/models/own.onnx", "own");
+        let mut all = trial.open(&VIEWER);
+        let own = trial.at("share/exoimageviewer/models");
+        assert_eq!((trial.read("share/exo/viewer/marks.txt"), all.file(Kind::Data, "models"), all.size(Kind::Data)), ("m".to_owned(), own.clone(), 1), "the rest comes along; those of its own stay, and are found");
+        assert!(all.leaves_models() && all.ai_folder() == Some(trial.at("home/.ai").as_path()) && !trial.at("share/exo/viewer/models").exists());
+        // Also with a change, and when the old ones are deleted.
+        trial.write("share/exo/viewer/models/new.onnx", "new");
+        all.later(Kind::Data, "beside", true).unwrap();
+        drop(all);
+        let mut all = trial.open(&VIEWER);
+        assert_eq!((trial.read("program/exo-data/viewer/data/marks.txt"), all.file(Kind::Data, "models")), ("m".to_owned(), trial.at("share/exo/viewer/models")));
+        all.forget_old(Kind::Data).unwrap();
+        assert!(!trial.at("share/exo/viewer/marks.txt").exists() && !trial.at("program/exo-data/viewer/data/models").exists());
+        assert_eq!([trial.read("share/exo/viewer/models/new.onnx"), trial.read("share/exoimageviewer/models/own.onnx"), trial.read("home/.ai/models/maker/common.gguf")], ["new", "own", "common"], "no model was touched");
+        assert_eq!(trial.open(&VIEWER).file(Kind::Data, "models"), trial.at("share/exo/viewer/models"));
+    }
+
+    /// The old places of the AI programs are links into the common folder: a link is taken along or deleted as a link, and what it leads to stays.
+    #[cfg(unix)]
+    #[test]
+    fn nothing_is_touched_through_a_link() {
+        let trial = Trial::new("link");
+        trial.write("home/.ai/ollama/blobs/one", "common");
+        trial.write("config/exoimagebrowser/undo.json", "u");
+        std::os::unix::fs::symlink(trial.at("home/.ai/ollama"), trial.at("config/exoimagebrowser/map")).unwrap();
+        let mut all = trial.open(&BROWSER);
+        assert!(fs::symlink_metadata(trial.at("share/exo/browser/map")).unwrap().is_symlink() && trial.read("share/exo/browser/map/blobs/one") == "common");
+        all.forget_old(Kind::Data).unwrap();
+        assert!(fs::symlink_metadata(trial.at("config/exoimagebrowser/map")).is_err() && trial.read("home/.ai/ollama/blobs/one") == "common");
+    }
+
+    #[test]
+    fn nothing_is_moved_while_the_program_is_open_another_time() {
+        // An older version, which has no lock: its data base is open. The settings wait, too.
+        let trial = Trial::new("older");
+        trial.write("program/exomotion-data/settings.toml", "s");
+        trial.write("program/exomotion-data/memory.db", "one");
+        trial.write("share/exomotion/tools/yt", "t");
+        let window = fs::File::options().append(true).open(trial.at("program/exomotion-data/memory.db")).unwrap();
+        let all = trial.open(&MOTION);
+        assert_eq!(all.told, [Told::Busy(Kind::Settings), Told::Busy(Kind::Data)]);
+        assert_eq!([all.file(Kind::Settings, "settings.toml"), all.file(Kind::Data, "memory.db"), all.file(Kind::Data, "tools")], [trial.at("program/exomotion-data/settings.toml"), trial.at("program/exomotion-data/memory.db"), trial.at("share/exomotion/tools")], "all of it is used where it is");
+        drop(window);
+        // A call on the command line never moves anything, and says nothing about it.
+        let call = Storage::begin(&MOTION, all.bases.clone(), None);
+        assert!(call.told.is_empty() && call.file(Kind::Data, "memory.db") == trial.at("program/exomotion-data/memory.db"));
+        drop(call);
+        // One of today, which has nothing open.
+        assert_eq!(trial.open(&MOTION).told.len(), 2);
+        assert!(!trial.at("program/exo-data").exists());
+        drop(all);
+        let mut all = trial.open(&MOTION);
+        assert!(trial.read("program/exo-data/motion/data/memory.db") == "one" && trial.read("program/exo-data/motion/data/tools/yt") == "t" && all.told.len() == 2);
+        // The same with a change that was noted down: it is not forgotten.
+        all.later(Kind::Data, "user", true).unwrap();
+        let second = trial.open(&MOTION);
+        assert_eq!((second.data(), &second.told[..], second.waiting(Kind::Data)), (all.data(), &[Told::Busy(Kind::Data)][..], Some(("user", true))));
+        drop((all, second));
+        let all = trial.open(&MOTION);
+        assert_eq!((all.choice(Kind::Data), trial.read("share/exo/motion/memory.db")), ("user", "one".to_owned()));
+        // Who only reads does not disturb, and a program that is just ending is waited for.
+        let trial = Trial::new("ending");
+        trial.write("program/exomotion-data/memory.db", "one");
+        let reads = fs::File::open(trial.at("program/exomotion-data/memory.db")).unwrap();
+        let window = fs::File::options().append(true).open(trial.at("program/exomotion-data/memory.db")).unwrap();
+        let ends = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(100)); drop(window) });
+        assert_eq!(trial.open(&MOTION).told, [Told::Brought(Kind::Data, trial.at("program/exomotion-data"))]);
+        ends.join().unwrap();
+        drop(reads);
+    }
+
+    #[test]
     fn a_change_waits_for_the_next_start() {
         let trial = Trial::new("later");
         trial.write("config/exo/browser/settings.json", "a");
@@ -872,7 +1173,9 @@ mod tests {
         trial.write("share/exo/browser/index.db", "two");
         trial.write("share/exo/browser/index.db-wal", "three");
         let mut seen = Vec::new();
-        let mut all = Storage::begin(&BROWSER, all.bases, &mut |done, all| seen.push((done, all)));
+        let bases = all.bases.clone();
+        drop(all);
+        let mut all = Storage::begin(&BROWSER, bases, Some(&mut |done, all| seen.push((done, all))));
         assert!(all.data() == disk && trial.read("disk/mine/index.db") == "two" && trial.read("share/exo/browser/index.db") == "two");
         assert_eq!(seen.last().map(|(done, all)| done == all), Some(true));
         assert!(all.waiting(Kind::Data).is_none() && all.told.len() == 2 && trial.read("disk/mine/index.db-wal") == "three");
@@ -903,6 +1206,7 @@ mod tests {
         let free = trial.at("free");
         all.later(Kind::Data, free.to_str().unwrap(), true).unwrap();
         trial.write("free/index.db", "came in between");
+        drop(all);
         let all = trial.open(&BROWSER);
         assert_eq!((all.data(), &all.told[..]), (trial.at("share/exo/browser").as_path(), &[Told::Failed(Kind::Data, Trouble::Exists(free.join("index.db")))][..]));
         assert!(trial.open(&BROWSER).told.is_empty() && trial.read("free/index.db") == "came in between", "tried once");
@@ -928,6 +1232,7 @@ mod tests {
         assert!(trial.read("config/exoimagebrowser/settings.json") == "a" && all.old(Kind::Settings).is_none());
         assert_eq!((all.settings(), all.file(Kind::Settings, "settings.json")), (trial.at("config/exoimagebrowser").as_path(), trial.at("config/exoimagebrowser/settings.json")), "nobody begins without his settings");
         fs::remove_file(trial.at("config/exo")).unwrap();
+        drop(all);
         assert_eq!(trial.open(&BROWSER).told, [Told::Brought(Kind::Settings, trial.at("config/exoimagebrowser"))], "tried again");
         assert_eq!(read("a = 1\nold-data = 'C:\\x'\ndata = \"beside\""), BTreeMap::from([("data".to_owned(), "beside".to_owned()), ("old-data".to_owned(), "C:\\x".to_owned())]));
     }

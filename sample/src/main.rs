@@ -35,7 +35,7 @@ fn card(sample: &Sample) -> String {
 }
 
 /// What this program keeps, and where it was before. (`Storage::in_one` is for trials: nothing of a user is touched here.)
-static KEEPS: Program = Program { name: "sample", settings: &["settings.toml", "keys.json"], data: &["index.db", "cache"], secret: &["keys.json"], large: &["index.db"], old: &[] };
+static KEEPS: Program = Program { name: "sample", settings: &["settings.toml", "keys.json"], data: &["index.db", "cache"], secret: &["keys.json"], large: &["index.db"], models: &[], old: &[] };
 
 fn trial() -> Storage {
     let folder = std::env::temp_dir().join("exocommon-sample");

@@ -67,6 +67,11 @@ pub fn told(told: &Told, language: usize) -> String {
     let (kind, texts, about) = match told {
         Told::Brought(kind, from) => (kind, ["at the new place now. The old files are still in {}", "jetzt am neuen Ort. Die alten Dateien sind noch in {}", "már az új helyen. A régi fájlok még itt vannak: {}"], from.display().to_string()),
         Told::Failed(kind, why) => (kind, ["{}"; 3], trouble(why, language)),
+        Told::Busy(kind) => (kind, [
+            "still at the old place, because the program is open another time. It is moved at the next start at which it is the only one.",
+            "noch am alten Ort, weil das Programm ein weiteres Mal geöffnet ist. Verschoben wird beim nächsten Start, bei dem es das einzige ist.",
+            "még a régi helyen, mert a program máshol is nyitva van. Akkor viszem át, amikor legközelebb egyedül indul.",
+        ], String::new()),
         Told::Away(kind, folder) => (kind, ["this folder is not there now: {}", "Dieser Ordner ist gerade nicht da: {}", "ez a mappa most nincs meg: {}"], folder.display().to_string()),
     };
     format!("{}: {}", name(*kind, language), texts[language].replace("{}", &about))
@@ -83,11 +88,19 @@ impl StoragePage {
             _ => t(["Another folder", "Ein anderer Ordner", "Más mappa"]),
         }).collect();
         let at = |choice: &str| choices.iter().position(|one| *one == choice).unwrap_or(choices.len() - 1);
+        let ai = storage.ai_folder().filter(|_| storage.leaves_models()).map(|folder| t([
+            "The models do not belong to it: this computer has a common folder for AI, {}. They stay where they are.",
+            "Die Modelle gehören nicht dazu: Dieser Computer hat einen gemeinsamen KI-Ordner, {}. Sie bleiben, wo sie sind.",
+            "A modellek nem tartoznak ide: ezen a gépen közös AI mappa van, {}. Ott maradnak, ahol vannak.",
+        ]).replace("{}", &folder.display().to_string()));
         let mut page = page.note(t([
             "Two folders. If you change a place, you are asked whether what is there shall come along. The change is made at the next start, and the old files stay until you delete them here.",
             "Zwei Ordner. Wenn Sie einen Ort ändern, werden Sie gefragt, ob das Vorhandene mitkommen soll. Geändert wird beim nächsten Start, und die alten Dateien bleiben, bis Sie sie hier löschen.",
             "Két mappa. Ha átírsz egy helyet, megkérdezi, átvigye-e a meglévőket. A váltás a következő indításkor történik, a régi fájlok pedig megmaradnak, amíg itt le nem törlöd őket.",
         ]));
+        if let Some(ai) = ai {
+            page = page.note(ai);
+        }
         for (kind, contents) in KINDS.into_iter().zip(contents) {
             let word = kind.word();
             let asked = self.asked.as_ref().filter(|(of, _)| *of == kind).map(|(_, place)| place.as_str());
@@ -188,7 +201,7 @@ mod tests {
     use super::*;
     use crate::Settings;
 
-    static TRIAL: Program = Program { name: "trial", settings: &["settings.toml", "keys"], data: &["index"], secret: &["keys"], large: &[], old: &[] };
+    static TRIAL: Program = Program { name: "trial", settings: &["settings.toml", "keys"], data: &["index"], secret: &["keys"], large: &[], models: &[], old: &[] };
 
     fn page(page: &StoragePage, storage: &Storage) -> Vec<(String, String)> {
         let mut all = Settings::new("hu");
